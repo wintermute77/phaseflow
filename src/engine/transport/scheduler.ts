@@ -1,0 +1,113 @@
+import { BAR, BEAT } from '../core/musicalTime'
+import { occurrences, type Occurrence } from '../core/pattern'
+import { Diagnostics, TRIAL_END, TRIAL_START } from '../playback/diagnostics'
+import { groove } from '../../presets/percussionGroove'
+
+export type Mode = 'recurring' | 'windows'
+type Callback = (time: number) => void
+export interface Clock {
+  once(tick: number, callback: Callback): number
+  repeat(tick: number, interval: number, callback: Callback): number
+  clear(id: number): void
+  ticksAt(time: number): number
+  now(): number
+}
+
+export function toTransportTicks(tick: number, ppq: number) {
+  const converted = tick * ppq / BEAT
+  if (!Number.isSafeInteger(converted)) throw new RangeError('Unsupported transport resolution')
+  return converted
+}
+
+export class Scheduler {
+  private ids = new Map<number, number>()
+  private cursor = 0
+  private disposed = false
+  private maximum = 0
+  private registered = 0
+  private stats = new Diagnostics()
+  private trial = new Diagnostics(TRIAL_START, TRIAL_END)
+
+  constructor(
+    private clock: Clock,
+    private play: (event: Occurrence, time: number) => void,
+  ) {}
+
+  private track(id: number, tick = Infinity) {
+    this.ids.set(id, tick)
+    this.registered++
+    this.maximum = Math.max(this.maximum, this.ids.size)
+  }
+
+  start(mode: Mode) {
+    if (this.disposed || this.ids.size) return
+    if (mode === 'recurring') {
+      for (const event of occurrences(groove, 0, 2 * BAR)) {
+        this.track(this.clock.repeat(event.tick, 2 * BAR, time => {
+          if (this.disposed) return
+          const cycle = Math.round((this.clock.ticksAt(time) - event.tick) / (2 * BAR))
+          this.fire({ ...event, tick: event.tick + cycle * 2 * BAR }, time)
+        }))
+      }
+    } else {
+      this.fill(2 * BAR)
+      this.track(this.clock.repeat(BAR, BAR, time => this.refill(time)))
+    }
+  }
+
+  private fire(event: Occurrence, time: number) {
+    const lead = (time - this.clock.now()) * 1000
+    this.trial.record(event, lead)
+    // Never bunch up hits whose deadlines have already passed.
+    if (this.stats.record(event, lead) && lead > 0) this.play(event, time)
+  }
+
+  private fill(end: number) {
+    for (const event of occurrences(groove, this.cursor, end)) {
+      const id = this.clock.once(event.tick, time => {
+        if (this.disposed || !this.ids.delete(id)) return
+        this.fire(event, time)
+      })
+      this.track(id, event.tick)
+    }
+    this.cursor = end
+  }
+
+  private refill(time: number) {
+    if (this.disposed) return
+    const boundary = Math.round(this.clock.ticksAt(time))
+    const now = this.clock.now()
+    const current = Math.floor(this.clock.ticksAt(now))
+    this.stats.refill(boundary, time <= now)
+    this.trial.refill(boundary, time <= now)
+    // A delayed callback may arrive after several windows have elapsed.
+    if (current >= this.cursor) this.cursor = current + 1
+    const end = boundary + 2 * BAR
+    if (end <= this.cursor) return
+    for (const [id, tick] of this.ids) {
+      if (tick < boundary) {
+        this.clock.clear(id)
+        this.ids.delete(id)
+      }
+    }
+    this.fill(end)
+  }
+
+  advance(tick: number, level: number) {
+    this.stats.advance(tick, level)
+    this.trial.advance(tick, level)
+  }
+
+  snapshot() {
+    return {
+      ...this.stats.snapshot(), registered: this.registered, active: this.ids.size,
+      maximum: this.maximum, through: this.cursor, trial: this.trial.snapshot(),
+    }
+  }
+
+  dispose() {
+    this.disposed = true
+    for (const id of this.ids.keys()) this.clock.clear(id)
+    this.ids.clear()
+  }
+}

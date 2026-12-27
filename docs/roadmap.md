@@ -34,16 +34,20 @@ The timeline is intentionally undated. M3–M5 in particular involve research an
 
 ### M1a — Transport and playback
 
-- Implement the narrow domain/event, transport, renderer and controller boundaries needed for a fixed groove.
-- Start audio from an explicit user action; make start, stop, restart, cancellation and disposal reliable.
-- Schedule a four-on-the-floor kick and basic percussion against a shared audio clock.
-- Expose playback state, tempo, position and volume through the playground.
-- Unit-test musical position/range semantics and controller lifecycle.
-- Introduce Playwright for user-initiated start, stop, restart and reload checks.
+- [x] Implement the narrow domain/event, transport, renderer and controller boundaries needed for a fixed groove.
+- [x] Start audio from an explicit user action; make start, stop, restart, cancellation and disposal reliable.
+- [x] Schedule a four-on-the-floor kick and basic percussion against a shared audio clock.
+- [x] Expose playback state, tempo, position and volume through the playground.
+- [x] Unit-test musical position/range semantics and controller lifecycle.
+- [x] Introduce Playwright for user-initiated start, stop, restart and reload checks.
 
 **Early reliability experiment.** Play the same fixed percussion material in two modes. Register recurring events once, then separately schedule fresh events in successive bounded windows as playback advances. Run each mode in the foreground, in a background tab and under a representative local build workload for multiple window boundaries. Confirm that new registrations continue beyond the initially queued material.
 
 Record browser, machine, duration, scheduling lead time, late or missed events, duplicates, active registration counts and audible glitches separately for each mode and condition. Stop and restart during each mode to check cleanup. Investigate failures and retest before relying on either approach for M1b. Defer the full soak to M1c and rolling musical planning to M3.
+
+**Local technical evidence — 27 December 2026.** The [six Chrome trials](experiments/m1a-playback-reliability.md) passed after correcting background visibility in the test harness. The playback suite verified output, silence, restarts, interruption recovery and reload. Separate Vite testing confirmed that consecutive hot updates stop playback. See [ADR 0002](decisions/0002-musical-time-and-transport.md) for the provisional choices.
+
+- [x] Ben accepted M1a after [comparing both modes by ear](experiments/m1a-playback-reliability.md#listening-sign-off). The percussion stayed clear and steady across tab and application switches, with no audible difference between strategies.
 
 ### M1b — Instrument rack and groove
 
@@ -148,4 +152,4 @@ No autonomous scene director, advanced harmony, product UI or complex pattern-ge
 
 Local checks on 27 December 2026 used macOS 15.6, Node 24.24.0 and pnpm 12.31.0. A clean temporary copy passed the frozen install, typecheck, Vitest shell test, production build and Wrangler dry run. Chrome rendered the development shell, applied and reverted a hot update, and reloaded the production preview and locally served Wrangler assets. The default shell retained Node 22.1.0. Live deployment remains pending owner approval.
 
-After review, M1a is a small Tone.js scheduling and playback spike. Scope M1b and M1c from the results.
+The M1a experiment above informs M1b sound design and M1c extended testing.
