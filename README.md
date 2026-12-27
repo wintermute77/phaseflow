@@ -8,9 +8,7 @@ The music should develop enough to stay interesting over hours without constantl
 
 ## Project status
 
-**Design / pre-bootstrap (M0).** The initial product vision and musical domain model have been reviewed. The application, audio engine, toolchain and Cloudflare deployment have not yet been scaffolded or verified.
-
-M0 establishes the local workflow and a silent developer playground shell. M1 introduces playback and a convincing original 16-bar electronic groove. Autonomous arrangement and the listener UI follow later.
+**M0 — Project foundation.** The developer playground is a silent React shell. M1 will introduce playback and an original 16-bar groove. Live Cloudflare deployment is pending owner verification.
 
 ## Design documentation
 
@@ -32,22 +30,33 @@ The design documents are living guides, not a complete implementation specificat
 - Local builds and manual deployment to Cloudflare Workers Static Assets.
 - Node.js 24 LTS via nvm, pnpm and Vitest from M0. Playwright joins in M1a for playback integration tests.
 
-M0 will pin the exact Node.js and pnpm versions and verify the scripts.
+## Local development
 
-## Local development (planned)
+Use a modern desktop browser and nvm. The following commands assume macOS or Linux with nvm installed in `~/.nvm`. Run them from the repository root in a dedicated terminal. Keeping Node under the ignored `.local/` directory preserves the default Node version in other shells, even if your regular nvm default tracks the newest installed release.
 
-Repository: [wintermute77/phaseflow](https://github.com/wintermute77/phaseflow).
-
-The planned workflow uses the project's Node.js version selected through nvm, the pinned pnpm release and a modern desktop browser. Project setup should preserve the user's existing default Node.js version.
-
-The intended workflow is:
+For first-time setup, select the isolated nvm directory before installing Node 24.24.0 and pnpm 12.31.0. The npm global prefix here belongs to the isolated runtime.
 
 ```sh
-pnpm install
+export NVM_DIR="$PWD/.local/nvm"
+mkdir -p "$NVM_DIR"
+source "$HOME/.nvm/nvm.sh" --no-use
+nvm install
+npm install --global pnpm@12.31.0
+pnpm install --frozen-lockfile
+```
+
+In subsequent sessions, activate the existing runtime and start Vite with these commands.
+
+```sh
+export NVM_DIR="$PWD/.local/nvm"
+source "$HOME/.nvm/nvm.sh" --no-use
+nvm use
 pnpm dev
 ```
 
-The planned verification and static-build workflow is:
+Open the local URL printed by Vite. Stop the server with Ctrl+C. Use `pnpm install` after intentional dependency changes and review the lockfile. The project uses the platform binaries bundled as optional dependencies of esbuild and workerd. Keep optional dependencies enabled.
+
+## Verification
 
 ```sh
 pnpm typecheck
@@ -56,13 +65,20 @@ pnpm build
 pnpm preview
 ```
 
-These commands are **planned, not currently available** in a documentation-only checkout. M0 must update this section with verified prerequisites, scripts and actual setup steps, including a clean install with `pnpm install --frozen-lockfile`.
+Vitest renders the playground to static markup. Check the browser separately for console errors and verify that reloading the preview shows the shell. The build typechecks first and writes static assets to `dist/`. Stop the preview before the next check.
 
-## Deployment (planned)
+## Static hosting
 
-The static build will be generated locally and uploaded to Cloudflare Workers Static Assets using Wrangler. No GitHub Actions, build-on-push or backend is required.
+Run both checks locally without Cloudflare credentials.
 
-M0 will add `pnpm run deploy:check` for a local build and Wrangler dry run. The separate `pnpm run deploy:cloudflare` script will build and publish only when explicitly invoked. Both commands are planned. Live deployment requires owner approval, a confirmed target and normal Cloudflare authentication. Never store credentials in Git.
+```sh
+pnpm run deploy:check
+pnpm exec wrangler dev --local
+```
+
+The first command rebuilds and runs a Wrangler deployment dry run. The second serves the built assets locally. Open the printed URL and check the shell, then stop the server with Ctrl+C.
+
+**Live deployment requires explicit owner approval.** Confirm the account and provisional Worker name `phaseflow` in the target environment, authenticate through Wrangler, then use `pnpm run deploy:cloudflare` to build and publish. Verify the hosted shell and static files separately. Keep credentials out of Git.
 
 ## Development priorities
 

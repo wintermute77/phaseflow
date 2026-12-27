@@ -1,1 +1,14 @@
 .DS_Store
+.local/
+node_modules/
+dist/
+coverage/
+.wrangler/
+*.log
+*.tsbuildinfo
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+!.env.example
+!.dev.vars.example
