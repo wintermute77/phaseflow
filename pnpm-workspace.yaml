@@ -1,0 +1,4 @@
+# Both tools ship platform binaries as optional dependencies.
+allowBuilds:
+  esbuild: false
+  workerd: false

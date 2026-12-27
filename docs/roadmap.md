@@ -18,12 +18,12 @@ The timeline is intentionally undated. M3–M5 in particular involve research an
 **Question:** Can we establish a minimal, repeatable local development and deployment workflow?
 
 - [x] Product vision and musical domain model reviewed by human.
-- [ ] Verify the README and design guidance against the working setup.
-- [ ] Scaffold a strict TypeScript React/Vite application with a minimal silent playground shell.
-- [ ] Pin Node.js 24 LTS via nvm and pnpm via the package manifest, preserve the effective default Node version and generate the lockfile for the next authorised commit.
-- [ ] Add typechecking, a Vitest shell test, a static build and preview commands.
-- [ ] Configure Cloudflare Workers Static Assets and verify the build with local Wrangler serving and a deployment dry run.
-- [ ] Verify a clean frozen-lockfile install, local development and production preview.
+- [x] Verify the README and design guidance against the working setup.
+- [x] Scaffold a strict TypeScript React/Vite application with a minimal silent playground shell.
+- [x] Pin Node.js 24 LTS via nvm and pnpm via the package manifest, preserve the effective default Node version and generate the lockfile for the next authorised commit.
+- [x] Add typechecking, a Vitest shell test, a static build and preview commands.
+- [x] Configure Cloudflare Workers Static Assets and verify the build with local Wrangler serving and a deployment dry run.
+- [x] Verify a clean frozen-lockfile install, local development and production preview.
 - [ ] Separately, with owner approval, manually deploy the static shell and verify the hosted files. This may remain pending at local acceptance.
 
 **Exit criteria:** a clean copy can install dependencies, run the application, pass typechecking and tests, and build and serve the static distribution using the documented steps. Record local Wrangler results and explicitly identify any pending owner-side verification. No CI or backend.
@@ -144,10 +144,8 @@ No autonomous scene director, advanced harmony, product UI or complex pattern-ge
 - Record decisions and experiments; distinguish failures, technical verification and subjective judgements.
 - Avoid assigning equal priority to every future feature. Sound quality and reliable timing are foundational.
 
-## Immediate Codex handoff
+## M0 verification and handoff
 
-The first coding task is M0 only. Inspect the existing repository and approved documentation before making changes.
+Local checks on 27 December 2026 used macOS 15.6, Node 24.24.0 and pnpm 12.31.0. A clean temporary copy passed the frozen install, typecheck, Vitest shell test, production build and Wrangler dry run. Chrome rendered the development shell, applied and reverted a hot update, and reloaded the production preview and locally served Wrangler assets. The default shell retained Node 22.1.0. Live deployment remains pending owner approval.
 
-Deliver a minimal working TypeScript/React/Vite application, local scripts and tests, a plain playground shell and locally verified static-assets configuration. Leave Playwright and audio dependencies for M1a. Do not scaffold future engines, introduce CI or make cloud changes. Report actual command results and any unverified owner-side steps.
-
-Once reviewed, the next task is M1a, a small Tone.js scheduling and playback spike. Subsequent M1b and M1c tasks can be scoped from what we learn. In particular, do not promote a provisional contract to a permanent framework until it has supported a real musical use case.
+After review, M1a is a small Tone.js scheduling and playback spike. Scope M1b and M1c from the results.
