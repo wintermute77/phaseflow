@@ -8,7 +8,7 @@ The music should develop enough to stay interesting over hours without constantl
 
 ## Project status
 
-**M0 — Project foundation.** The developer playground is a silent React shell. M1 will introduce playback and an original 16-bar groove. Live Cloudflare deployment is pending owner verification.
+**M1a — Transport and playback.** The playground plays an original, fixed two-bar percussion pattern. The 16-bar groove belongs to M1b. Autonomous generation and arrangement come later. Live Cloudflare deployment is pending owner verification.
 
 ## Design documentation
 
@@ -28,7 +28,7 @@ The design documents are living guides, not a complete implementation specificat
 - Tone.js for browser audio and precise scheduling; custom composition and arrangement engines.
 - Client-side execution, with no backend or account system initially.
 - Local builds and manual deployment to Cloudflare Workers Static Assets.
-- Node.js 24 LTS via nvm, pnpm and Vitest from M0. Playwright joins in M1a for playback integration tests.
+- Node.js 24 LTS via nvm, pnpm and Vitest from M0. Playwright exercises playback in installed Google Chrome.
 
 ## Local development
 
@@ -56,6 +56,17 @@ pnpm dev
 
 Open the local URL printed by Vite. Stop the server with Ctrl+C. Use `pnpm install` after intentional dependency changes and review the lockfile. The project uses the platform binaries bundled as optional dependencies of esbuild and workerd. Keep optional dependencies enabled.
 
+## Audition the groove
+
+Start with a comfortable system volume. Open the Vite URL in Chrome and press **Start**. The kick, offbeat hat and backbeat use Tone.js synthesis without samples. Listen for the quieter extra hat at the end of bar two. The highlighted step follows playback.
+
+- The initial settings are 124 BPM, −24 dB and recurring registrations. The bottom of the volume range mutes playback. Volume changes are live.
+- **Stop** resets position. Select a different tempo (100–150 BPM) or switch to **Successive windows** while stopped. Restart from bar one. Both modes should sound the same.
+- **Diagnostics** shows sampled output, scheduling lead, registrations and event counts. The previous run remains available until the next Start. Expand **Run data** for the raw snapshot. The nested trial summary covers bars 5–68 only.
+- If the browser interrupts audio, use **Retry** once output is available. Check Chrome's site audio permission and the selected audio device if the meter moves without sound.
+
+For listening sign-off, compare several loops of each mode. Stop and restart mid-beat, switch tabs and run a local build while listening. Note the mode, tempo, browser, bar and workload for any clicks, gaps, double hits, harshness or drift. See the [trial report](docs/experiments/m1a-playback-reliability.md).
+
 ## Verification
 
 ```sh
@@ -65,7 +76,16 @@ pnpm build
 pnpm preview
 ```
 
-Vitest renders the playground to static markup. Check the browser separately for console errors and verify that reloading the preview shows the shell. The build typechecks first and writes static assets to `dist/`. Stop the preview before the next check.
+Vitest covers headless timing, scheduling, controller lifecycle and static UI rendering. The build typechecks first and writes to `dist/`. Stop preview before running the browser suites. Each builds and starts a private preview on port 4173.
+
+```sh
+pnpm test:e2e
+pnpm test:reliability
+```
+
+Use installed Google Chrome. The short suite runs headless. The reliability suite plays audible percussion in temporary Chrome profiles for about 14 minutes. Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
+
+Check hot reload separately with `pnpm dev`. Start playback and edit the playground component. Verify that playback stops, the UI returns to idle and one Start produces only one groove. Revert the test edit.
 
 ## Static hosting
 

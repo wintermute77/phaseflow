@@ -1,0 +1,83 @@
+import { expect, test, vi } from 'vitest'
+import { BAR, STEP } from '../core/musicalTime'
+import { occurrences } from '../core/pattern'
+import { groove } from '../../presets/percussionGroove'
+import { Scheduler, toTransportTicks, type Clock } from './scheduler'
+
+// Synthetic clock in domain ticks with a 1 ms tick for straightforward lead-time checks.
+class FakeClock implements Clock {
+  jobs = new Map<number, { tick: number; callback: (time: number) => void; period?: number }>()
+  id = 0
+  current = 0
+  now() { return this.current / 1000 }
+  ticksAt(time: number) { return Math.round(time * 1000) }
+  once(tick: number, callback: (time: number) => void) {
+    this.jobs.set(++this.id, { tick, callback })
+    return this.id
+  }
+  repeat(tick: number, period: number, callback: (time: number) => void) {
+    this.jobs.set(++this.id, { tick, callback, period })
+    return this.id
+  }
+  clear(id: number) { this.jobs.delete(id) }
+  bar(start: number) {
+    const events = [...this.jobs].sort(([, a], [, b]) => a.tick - b.tick)
+    for (const [id, job] of events) {
+      if (job.tick >= start + BAR || !this.jobs.has(id)) continue
+      const at = job.tick
+      if (job.period) job.tick += job.period
+      else this.jobs.delete(id)
+      this.current = at - 50
+      job.callback(at / 1000)
+    }
+  }
+}
+
+test('converts domain ticks with the actual transport resolution', () => {
+  expect(toTransportTicks(STEP, 192)).toBe(48)
+  expect(toTransportTicks(BAR, 480)).toBe(1920)
+  expect(() => toTransportTicks(1, 32)).toThrow()
+})
+
+for (const mode of ['recurring', 'windows'] as const) {
+  test(mode + ' matches the score for 1,000 bars and rejects stale callbacks', () => {
+    const clock = new FakeClock()
+    const fired: string[] = []
+    const scheduler = new Scheduler(clock, (event, time) => fired.push([event.tick, event.part.id, time].join('/')))
+    scheduler.start(mode)
+    const stale = [...clock.jobs.values()]
+    for (let n = 0; n < 1000; n++) {
+      const start = n * BAR
+      clock.bar(start)
+      scheduler.advance(start + BAR, .2)
+      const expected = occurrences(groove, start, start + BAR).map(e => [e.tick, e.part.id, e.tick/1000].join('/'))
+      expect(fired.splice(0)).toEqual(expected)
+      expect(clock.jobs.size).toBeLessThanOrEqual(33)
+    }
+    expect(scheduler.snapshot()).toMatchObject({
+      expected: 10500, observed: 10500, missed: 0, late: 0, duplicates: 0, sampleCount: 1024,
+      refills: mode === 'windows' ? 999 : 0,
+      trial: { expected: 672, observed: 672, completedBars: 64, refills: mode === 'windows' ? 64 : 0 },
+    })
+    scheduler.dispose()
+    for (const job of stale) job.callback(0)
+    expect(fired).toEqual([])
+    expect(clock.jobs.size).toBe(0)
+  })
+}
+
+test('late refill skips expired material and resumes at the next safe occurrence', () => {
+  const clock = new FakeClock()
+  const play = vi.fn()
+  const scheduler = new Scheduler(clock, play)
+  scheduler.start('windows')
+  const refill = [...clock.jobs.values()].find(job => job.period)
+  clock.current = 5 * BAR + STEP
+  for (let i = 1; i <= 5; i++) refill?.callback(i * BAR / 1000)
+  scheduler.advance(clock.current, 0)
+  expect(scheduler.snapshot()).toMatchObject({ lateRefills: 5, missed: 52, through: 7 * BAR })
+  expect([...clock.jobs.values()].filter(job => !job.period).every(job => job.tick > clock.current)).toBe(true)
+  expect(play).not.toHaveBeenCalled()
+  clock.bar(5 * BAR)
+  expect(play).toHaveBeenCalled()
+})

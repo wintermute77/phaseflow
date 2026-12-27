@@ -1,3 +1,4 @@
+import { prepareTone } from './engine/transport/toneTransport'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Playground } from './playground/Playground'
@@ -8,6 +9,6 @@ if (!root) throw new Error('Missing application root')
 
 createRoot(root).render(
   <StrictMode>
-    <Playground />
+    <Playground prepare={prepareTone} />
   </StrictMode>,
 )
