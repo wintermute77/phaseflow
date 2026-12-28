@@ -8,7 +8,7 @@ The music should develop enough to stay interesting over hours without constantl
 
 ## Project status
 
-**M1b — Instrument rack and groove.** Deep Groove is a hand-authored, repeating 16-bar Phrase. The original two-bar percussion remains available for comparison. Ben [accepted the revised groove](docs/experiments/m1b-groove.md#listening-sign-off) on 28 December 2026. Autonomous generation and arrangement come later. Live Cloudflare deployment is pending owner verification.
+**M1 complete — Audio foundation.** Deep Groove is a hand-authored, repeating 16-bar Phrase. The original two-bar percussion remains available for comparison. Ben [accepted the revised groove](docs/experiments/m1b-groove.md#listening-sign-off) on 28 December 2026. Both scheduling strategies passed the [M1c desktop soak and listening check](docs/experiments/m1c-playback-reliability.md). M2 introduces generative composition. Live Cloudflare deployment is pending owner verification.
 
 ## Design documentation
 
@@ -85,9 +85,12 @@ Vitest covers headless timing, scheduling, controller lifecycle and static UI re
 pnpm test:e2e
 pnpm test:groove
 pnpm test:reliability
+pnpm test:soak
 ```
 
-Use installed Google Chrome. The short suite runs headless. The two instrumented suites play audible music in temporary Chrome profiles. Allow about eight minutes for `test:groove` (M1b) or 14 minutes for `test:reliability` (M1a). Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:groove` or `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
+Use installed Google Chrome. The short suite runs headless. The instrumented suites play audible music in temporary Chrome profiles. Allow about eight minutes for `test:groove` (M1b), 14 minutes for `test:reliability` (M1a) or 33 minutes for `test:soak` (M1c). Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:groove` or `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
+
+For the [M1c desktop soak](docs/experiments/m1c-playback-reliability.md), run `caffeinate -i pnpm test:soak` on macOS with installed Chrome. The test plays the accepted groove at −12 dB. Leave the temporary test tabs alone and note the time of any audible problems. Use `SOAK_PREFLIGHT=1 pnpm test:soak` for a one-Phrase rehearsal per mode. To repeat just one session, run `pnpm build` then `caffeinate -i pnpm exec playwright test soak.spec --grep windows` or substitute `recurring`.
 
 Check hot reload separately with `pnpm dev`. Start playback and edit the playground component. Verify that playback stops, the UI returns to idle and one Start produces only one groove. Revert the test edit.
 

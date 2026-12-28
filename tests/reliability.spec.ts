@@ -1,12 +1,9 @@
-import { expect, test as standard, type Page } from '@playwright/test'
-import { execFile, execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createHash } from 'node:crypto'
-import { arch, cpus, platform, release, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { expect, test as standard } from '@playwright/test'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { arch, cpus, platform, release } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { promisify } from 'node:util'
-import type { Reading } from '../src/engine/playback/playbackController'
+import { assets, folder, ignored, read, revision, workload } from './trial'
 import { launchNativeChrome } from './nativeVisibility'
 
 const background = standard.extend({
@@ -16,53 +13,9 @@ const background = standard.extend({
   }, { scope: 'worker' }],
 })
 
-const run = promisify(execFile)
-const ignored = ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
-  '--disable-renderer-backgrounding', '--mute-audio']
 standard.use({ headless: false, launchOptions: { args: ['--enable-automation'], ignoreDefaultArgs: ignored } })
 standard.describe.configure({ timeout: 180_000 })
 
-function workload() {
-  const cwd = mkdtempSync(join(tmpdir(), 'phaseflow-load-'))
-  const iterations: number[] = []
-  const failures: string[] = []
-  let stopped = false
-  async function build() {
-    try {
-      for (const path of ['package.json', 'index.html', 'tsconfig.json', 'vite.config.ts',
-        'playwright.config.ts', 'src', 'tests']) cpSync(path, join(cwd, path), { recursive: true })
-      symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
-      while (!stopped) {
-        iterations.push(Date.now())
-        await run(resolve('node_modules/.bin/tsc'), ['--noEmit'], { cwd, timeout: 20000 })
-        await run(resolve('node_modules/.bin/vite'), ['build'], { cwd, timeout: 20000 })
-      }
-    } catch (error) {
-      failures.push(String(error))
-    } finally {
-      rmSync(cwd, { recursive: true, force: true })
-    }
-  }
-  const task = build()
-  return { iterations, failures, stop: () => { stopped = true; return task } }
-}
-
-async function read(page: Page): Promise<Reading> {
-  return JSON.parse(await page.getByTestId('reading').textContent() ?? 'null')
-}
-
-function baseRevision() {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-  } catch {
-    return 'unversioned'
-  }
-}
-const revision = baseRevision()
-const hash = createHash('sha256')
-for (const file of readdirSync('dist/assets').sort()) hash.update(readFileSync(join('dist/assets', file)))
-const assets = hash.digest('hex')
-const folder = resolve('test-results-history')
 const deep = process.env.M1B === '1'
 const preset = deep ? 'deep' : 'reference'
 const bars = deep ? 32 : 64
