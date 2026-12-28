@@ -13,7 +13,7 @@ export class Diagnostics {
   private sum = 0
   private minimum = Infinity
   private counts = {
-    expected: 0, observed: 0, missed: 0, duplicates: 0, late: 0, atRisk: 0,
+    expected: 0, observed: 0, completedUnique: 0, missed: 0, duplicates: 0, late: 0, atRisk: 0,
     refills: 0, lateRefills: 0, mixPeak: 0, peak: 0, signalSamples: 0, completedBars: 0,
   }
 
@@ -54,6 +54,8 @@ export class Diagnostics {
     }
     while (this.nextBar + BAR <= Math.min(tick, this.end)) {
       const keys = this.seen.get(this.nextBar)
+      // Exclude lookahead callbacks for bars that have not finished sounding.
+      this.counts.completedUnique += keys?.size ?? 0
       for (const event of occurrences(this.parts, this.nextBar, this.nextBar + BAR)) {
         this.counts.expected++
         if (!keys?.has(identity(event))) this.counts.missed++

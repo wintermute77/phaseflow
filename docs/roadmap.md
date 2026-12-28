@@ -64,6 +64,8 @@ Record browser, machine, duration, scheduling lead time, late or missed events, 
 
 ### M1c — Reliability spike
 
+**M1 complete — 28 December 2026.** Both [16-minute Chrome sessions](experiments/m1c-playback-reliability.md) delivered all 8,153 Events each with no late, missed or duplicate callbacks. Both passed verified hidden-tab playback, periodic builds and restart checks. No sustained resource growth was evident. Ben confirmed clean, continuous playback with no noticeable difference between strategies.
+
 - Exercise a repeated phrase for at least 15–30 minutes on the owner's desktop.
 - Test repeated stop/start and reload/hot-reload behaviour.
 - Listen while the tab is backgrounded and while running a representative local build or other coding workload.

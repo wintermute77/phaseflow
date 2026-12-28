@@ -11,11 +11,14 @@ test('duplicates cannot hide missing events and only completed bars are assessed
   const duplicate = hits[1]
   if (!duplicate) throw new Error('Missing fixture')
   expect(stats.record(duplicate, 0)).toBe(false)
+  const next = occurrences(groove, BAR, BAR + 1)[0]
+  if (!next) throw new Error('Missing next downbeat')
+  stats.record(next, 50)
   stats.advance(BAR - 1, .125)
   expect(stats.snapshot()).toMatchObject({ expected: 0, missed: 0 })
   stats.advance(BAR, 0)
   expect(stats.snapshot()).toMatchObject({
-    expected: 10, observed: 10, missed: 1, duplicates: 1, late: 1, peak: .125,
+    expected: 10, observed: 11, completedUnique: 9, missed: 1, duplicates: 1, late: 1, peak: .125,
   })
 })
 

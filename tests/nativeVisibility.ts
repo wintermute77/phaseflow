@@ -44,7 +44,7 @@ export async function launchNativeChrome() {
   }
   try {
     const browser = await chromium.connectOverCDP(connection, { timeout: 10000 })
-    return { browser, cleanup }
+    return { browser, cleanup, pid: child.pid }
   } catch (error) {
     await cleanup()
     throw error

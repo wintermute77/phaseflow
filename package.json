@@ -15,6 +15,7 @@
     "deploy:check": "pnpm build && wrangler deploy --dry-run",
     "deploy:cloudflare": "pnpm build && wrangler deploy",
     "test:e2e": "pnpm build && playwright test playback.spec",
+    "test:soak": "pnpm build && playwright test soak.spec",
     "test:groove": "pnpm build && M1B=1 playwright test reliability.spec",
     "test:reliability": "pnpm build && playwright test reliability.spec"
   },
