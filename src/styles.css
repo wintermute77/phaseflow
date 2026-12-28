@@ -61,7 +61,7 @@ svg {
 .milestone { margin-top: 2.5rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 h1 { margin: .4rem 0 2rem; font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 550; letter-spacing: -.045em; }
 section, details { border-top: 1px solid #31393b; padding: 1.25rem 0; }
-.transport, .position, .pattern, .signal, h2, dl div { display: flex; align-items: center; gap: .7rem; }
+.transport, .position, .signal, h2, dl div { display: flex; align-items: center; gap: .7rem; }
 button, select { background: #1c2225; color: inherit; font: inherit; border: 1px solid #40494a; border-radius: .45rem; padding: .65rem 1rem; }
 button, select, summary, input { cursor: pointer; }
 button { min-width: 6rem; font-weight: 600; }
@@ -71,15 +71,14 @@ button { min-width: 6rem; font-weight: 600; }
 .position, .signal, dd, ol { font: .9rem ui-monospace, monospace; }
 .position { margin-left: auto; color: #acbabd; }
 b { font-size: 1.5rem; color: var(--accent); }
-.controls { margin-top: 1.5rem; display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 1.5rem; }
-label, dt, h2 span, .pattern, .signal, details p { color: #b9c6c8; font-size: .875rem; }
+.controls { margin-top: 1.5rem; display: grid; grid-template-columns: 1.6fr 1fr 1.7fr 1.5fr; gap: 1.5rem; }
+label, dt, h2 span, .signal, details p { color: #b9c6c8; font-size: .875rem; }
 label { display: grid; gap: .5rem; }
 input, meter { margin: 0; width: 100%; accent-color: var(--accent); }
 select { color: white; }
 h2, summary { font-weight: 550; font-size: 1.05rem; }
 h2 { margin: 0 0 1rem; justify-content: space-between; }
-.pattern { margin: .5rem 0; }
-.pattern span { width: 5rem; }
+
 .steps { flex: 1; display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; }
 i { height: 1.6rem; border-radius: 3px; background: #22292c; }
 i:nth-child(4n+1) { background: #323c41; }
@@ -97,11 +96,58 @@ li { list-style: none; padding: .3rem 0; }
 main { padding-bottom: 3rem; }
 @media (max-width: 660px) {
   main { width: 92%; }
-  .controls { grid-template-columns: 1fr 2fr; gap: 1rem; }
-  label:last-child { grid-column: 1 / -1; }
+  .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+  .controls label { min-width: 0; }
   select { min-width: 0; padding-inline: .4rem; }
   .transport { flex-wrap: wrap; }
   .position { margin: 0; }
   .steps { gap: 2px; grid-template-columns: repeat(16, 1fr); }
   i { height: 1rem; }
+}
+main { width: min(94%, 1080px); }
+.milestone { margin-top: 1.2rem; }
+h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); margin-bottom: 1rem; }
+.phrase, .rackHeader, .rackHeader label, .audition, .notes {
+  display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
+}
+.phrase { gap: 3px; }
+.phrase span {
+  flex: 1; text-align: center; background: #1e2427; border-radius: 4px;
+  padding: .4rem 0; color: #acbabd; font: .8rem ui-monospace, monospace;
+}
+.phrase .preview { background: #32463f; color: var(--accent); }
+.phrase [aria-current] { background: var(--accent); color: #14201e; }
+.rackHeader { margin: 1rem 0; gap: .8rem; font-size: .875rem; }
+.rackHeader span { margin-right: auto; color: var(--accent); }
+.rackHeader input { width: 1rem; height: 1rem; }
+.rackHeader button { padding: .45rem .65rem; font-size: .8rem; }
+.track {
+  display: grid; grid-template-columns: 13rem minmax(0, 1fr) 15rem; gap: 1rem;
+  align-items: center; border-top: 1px solid #303639; padding: .85rem 0;
+}
+.identity strong { font-weight: 600; }
+.identity span, .identity small, .legend, .notes, .audition { font-size: .76rem; color: #acbabd; }
+.identity small { display: block; margin-top: .2rem; }
+.track[data-audible=false] .sequence { opacity: .4; }
+.audition { flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
+.audition input { flex: 1; min-width: 0; }
+.audition span { text-align: right; width: 3rem; }
+.audition button { min-width: 2.15rem; padding: .5rem; }
+[aria-pressed=true] { background: var(--accent); color: #14201e; }
+[aria-label^="Mute"][aria-pressed=true] { background: #ffc4a8; }
+.notes { font: .68rem ui-monospace, monospace; margin-top: .45rem; }
+.notes span { white-space: nowrap; }
+.legend { margin-top: .45rem; }
+@media (max-width: 920px) {
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .track { grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .sequence { grid-area: 2 / 1 / 3 / 3; }
+}
+@media (max-width: 520px) {
+  .identity span { display: block; }
+  .track { grid-template-columns: 2fr 3fr; }
+  .rackHeader span { width: 100%; }
+  .rackHeader { gap: .5rem; }
+  .rackHeader label { font-size: .74rem; }
+  .phrase span { font-size: .68rem; }
 }

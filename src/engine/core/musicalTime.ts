@@ -14,3 +14,7 @@ export function position(tick: number) {
     step: Math.floor((tick % (2 * BAR)) / STEP),
   }
 }
+
+export function seconds(ticks: number, bpm: number) {
+  return ticks * 60 / (BEAT * bpm)
+}

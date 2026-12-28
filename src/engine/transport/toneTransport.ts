@@ -1,6 +1,6 @@
 import { getContext, getTransport, start } from 'tone'
-import { BEAT } from '../core/musicalTime'
-import { createRenderer } from '../audio/percussionRenderer'
+import { BAR, BEAT } from '../core/musicalTime'
+import { createRenderer } from '../audio/instrumentRack'
 import type { Session } from '../playback/playbackController'
 import { Scheduler, toTransportTicks, type Clock } from './scheduler'
 
@@ -39,13 +39,13 @@ export async function prepareTone(): Promise<Session> {
   let running = false
   let level = 0
   let report: (error: unknown) => void
-  const scheduler = new Scheduler(clock, (event, time) => renderer?.play(event, time))
+  let scheduler: Scheduler | undefined
   const position = () => running ? Math.max(0, Math.floor(clock.ticksAt(clock.now()))) : 0
   function sample() {
     if (!running || !renderer) return
     try {
       level = renderer.level()
-      scheduler.advance(position(), level)
+      scheduler?.advance(position(), level, renderer.mixLevel())
     } catch (error) {
       report(error)
     }
@@ -57,7 +57,9 @@ export async function prepareTone(): Promise<Session> {
   return {
     start(settings, fail) {
       report = fail
-      renderer = createRenderer(settings.volume)
+      scheduler = new Scheduler(clock, settings.preset, (event, time) => renderer?.play(event, time),
+        settings.preset.id === 'deep' ? 36 * BAR : undefined)
+      renderer = createRenderer(settings)
       transport.bpm.value = settings.tempo
       running = true
       context.on('statechange', onState)
@@ -65,8 +67,10 @@ export async function prepareTone(): Promise<Session> {
       context.on('tick', sample)
       transport.start(context.now() + .05, 0)
     },
+    setMix(mix) { renderer?.setMix(mix) },
     setVolume(db) { renderer?.setVolume(db) },
     read() {
+      if (!scheduler) throw new Error('Session not initialised')
       return {
         ...scheduler.snapshot(), tick: position(), context: context.state,
         sampleRate: context.sampleRate, lookAhead: context.lookAhead, level,
@@ -78,7 +82,7 @@ export async function prepareTone(): Promise<Session> {
       running = false
       context.off('statechange', onState)
       context.off('tick', sample)
-      scheduler.dispose()
+      scheduler?.dispose()
       transport.stop(clock.now())
       await renderer?.close()
       renderer = undefined

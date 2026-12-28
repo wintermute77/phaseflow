@@ -55,7 +55,7 @@ flowchart TD
     S -. Observations .-> UI
 ```
 
-The playback controller coordinates lifecycle, commands and observation. Keep musical policy, including conflict resolution, in testable domain functions. M1a keeps the transport adapter and percussion renderer separate. The controller consumes a prepared session and publishes snapshots. React subscribes to lifecycle changes and samples position at 10 Hz when visible. Extract further interfaces when a real use case requires them.
+The playback controller coordinates lifecycle, commands and observation. Keep musical policy, including conflict resolution, in testable domain functions. The transport adapter and instrument rack are separate. The controller consumes a prepared session and publishes snapshots. React subscribes to lifecycle changes and samples position at 10 Hz when visible. Extract further interfaces when a real use case requires them.
 
 The arrows represent information flow, not required module imports or independent execution threads. Initially, a single browser main-thread controller and a browser-managed audio graph are sufficient. Workers or AudioWorklets should be introduced only to solve demonstrated scheduling or DSP problems.
 
@@ -106,7 +106,7 @@ This is a target structure, not a scaffolding checklist. Add directories with re
 
 ## 5. Initial implementation contracts (M1)
 
-These semantic contracts span M1. M1a implements percussion hits, playback lifecycle and timing. Pitched notes, the instrument rack and per-Part audition controls remain in M1b.
+These semantic contracts span M1. M1a implements percussion hits, playback lifecycle and timing. M1b adds pitched notes, the [instrument rack](decisions/0003-instrument-rack.md) and per-Part audition controls.
 
 | Boundary | Minimum capability |
 |---|---|
@@ -122,7 +122,7 @@ A part instance can initially be represented by one runtime reference per active
 
 ### Musical time
 
-M1a uses 4/4, a constant tempo for each run and integer ticks at 96 ticks per quarter note. A sixteenth note is 24 ticks and a bar is 384. See [ADR 0002](decisions/0002-musical-time-and-transport.md) for conversion and trade-offs.
+M1 uses 4/4, a constant tempo for each run and integer ticks at 96 ticks per quarter note. A sixteenth note is 24 ticks and a bar is 384. See [ADR 0002](decisions/0002-musical-time-and-transport.md) for conversion and trade-offs.
 
 Regardless of representation:
 
@@ -155,7 +155,7 @@ The scheduler may use a short lookahead to prepare events, but playback must use
 
 M1a compares 21 recurring registrations with one-shot events initially queued for two bars, then replenished one bar at a time by a transport callback. The application counts its own registrations. Tone can create additional internal callbacks. Late hits are counted and skipped to avoid catch-up bursts. A session gate fades out over 15 ms on Stop.
 
-The renderer samples post-gate levels on context updates. The scheduler checks Part and Event identities after each complete bar. Timing percentiles use the most recent 1,024 callbacks. A separate finite sample covers the trial range. See [M1a results](experiments/m1a-playback-reliability.md) for limitations.
+M1b uses the selected preset’s Phrase length for recurring registrations (263 Events for Deep Groove) and retains the same two-bar rolling horizon in windows mode. Pitched notes carry MIDI pitch and tick duration. The renderer samples pre-limiter and post-gate levels on context updates. The scheduler checks Part and Event identities after each complete bar. Timing percentiles use the most recent 1,024 callbacks. A separate finite sample covers the trial range. See [M1a results](experiments/m1a-playback-reliability.md) for limitations.
 
 For later milestones, separate planning from scheduling:
 

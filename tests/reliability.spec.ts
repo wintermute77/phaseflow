@@ -63,6 +63,11 @@ const hash = createHash('sha256')
 for (const file of readdirSync('dist/assets').sort()) hash.update(readFileSync(join('dist/assets', file)))
 const assets = hash.digest('hex')
 const folder = resolve('test-results-history')
+const deep = process.env.M1B === '1'
+const preset = deep ? 'deep' : 'reference'
+const bars = deep ? 32 : 64
+const count = deep ? 526 : 672
+const registrations = deep ? 263 : 21
 const barMs = 240000 / 124
 
 for (const mode of ['recurring', 'windows']) {
@@ -86,6 +91,9 @@ for (const mode of ['recurring', 'windows']) {
       const status = page.getByRole('status')
       const start = page.getByRole('button', { name: 'Start' })
       const stop = page.getByRole('button', { name: 'Stop' })
+      await page.getByLabel('Preset').selectOption(preset)
+      // Keep the measurement level consistent with the original trials.
+      await page.getByRole('slider', { name: 'Volume' }).fill('-24')
       await page.getByLabel('Scheduling').selectOption(mode)
       await start.click()
       await expect(status).toHaveText('playing')
@@ -100,15 +108,15 @@ for (const mode of ['recurring', 'windows']) {
       let finished = 0
       try {
         await expect.poll(() => visibility.at(-1)?.state).toBe(required)
-        // Do not poll the hidden page. The application collects bars [4, 68) on the audio clock.
-        await delay(started + 69 * barMs - Date.now())
+        // Do not poll the hidden page. The application collects the trial after four warm-up bars on the audio clock.
+        await delay(started + (bars + 5) * barMs - Date.now())
         finished = Date.now()
       } finally {
         await load?.stop()
         await cover?.close()
       }
       await page.bringToFront()
-      await expect.poll(async () => (await read(page)).trial.completedBars, { timeout: 4000 }).toBe(64)
+      await expect.poll(async () => (await read(page)).trial.completedBars, { timeout: 4000 }).toBe(bars)
       const before = await read(page)
       await stop.click()
       await expect(status).toHaveText('idle')
@@ -120,9 +128,9 @@ for (const mode of ['recurring', 'windows']) {
       await expect(status).toHaveText('idle')
       const after = await read(page)
       const result = {
-        revision, assets, mode, condition, machine: cpus()[0]?.model, platform: [platform(), release(), arch()],
+        revision, assets, preset, mode, condition, machine: cpus()[0]?.model, platform: [platform(), release(), arch()],
         browser: browser.version(), ignored, started, finished, visibility, tempo: 124, volume: -24,
-        measuredSeconds: 64 * barMs / 1000, iterations: load?.iterations, failures: load?.failures,
+        measuredSeconds: bars * barMs / 1000, iterations: load?.iterations, failures: load?.failures,
         before, stopped, restart, after, errors, listening: 'Pending',
       }
       mkdirSync(folder, { recursive: true })
@@ -132,20 +140,23 @@ for (const mode of ['recurring', 'windows']) {
       expect(transitions.filter(e => e.at <= started + 3 * barMs).at(-1)?.state).toBe(required)
       expect(transitions.at(-1)?.state).toBe(required)
       expect(transitions.filter(e => e.at > started + 3 * barMs && e.state !== required)).toEqual([])
-      expect(finished - started).toBeLessThan(70 * barMs)
+      expect(finished - started).toBeLessThan((bars + 6) * barMs)
       expect(errors).toEqual([])
       if (load) {
         expect(load.failures).toEqual([])
         expect(load.iterations.length).toBeGreaterThan(1)
       }
       expect(before.trial).toMatchObject({
-        expected: 672, observed: 672, late: 0, missed: 0, duplicates: 0,
-        refills: mode === 'windows' ? 64 : 0, lateRefills: 0,
+        expected: count, observed: count, late: 0, missed: 0, duplicates: 0,
+        refills: mode === 'windows' ? bars : 0, lateRefills: 0,
       })
+      expect(before.trial.minMs).toBeGreaterThan(0)
+      expect(before.trial.mixPeak).toBeGreaterThan(0)
+      if (deep) expect(before.trial.mixPeak).toBeLessThan(.6)
       expect(before.trial.peak).toBeGreaterThan(0)
       expect(before.trial.peak).toBeLessThan(.5012)
-      if (mode === 'recurring') expect(before.active).toBe(21)
-      expect(before.maximum).toBeLessThanOrEqual(mode === 'recurring' ? 21 : 33)
+      if (mode === 'recurring') expect(before.active).toBe(registrations)
+      expect(before.maximum).toBeLessThanOrEqual(mode === 'recurring' ? registrations : (deep ? 60 : 33))
       expect(stopped).toMatchObject({ active: 0, tick: 0, level: 0 })
       expect(restart.tick).toBeLessThan(384)
       expect(after.active).toBe(0)

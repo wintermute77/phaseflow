@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { BAR, position, STEP } from '../engine/core/musicalTime'
-import { occurrences } from '../engine/core/pattern'
+import { BAR, position } from '../engine/core/musicalTime'
+import { Rack } from './Rack'
 import { PlaybackController, type Prepare } from '../engine/playback/playbackController'
 import { stopOnHotReload } from './hotReload'
-import { groove } from '../presets/percussionGroove'
+import { presets } from '../presets/deepGroove'
 
-const hits = occurrences(groove, 0, BAR * 2)
-const steps = Array.from({ length: 32 }, (_, i) => i)
 const ms = (n?: number | null) => n == null ? '—' : n.toFixed(1) + ' ms'
 const db = (n = 0) => n > 0 ? (20 * Math.log10(n)).toFixed(1) + ' dBFS' : '−∞ dBFS'
 
@@ -47,7 +45,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
     'Median lead': ms(r?.medianMs), 'P05 lead': ms(r?.p05Ms),
     'Refills': r?.refills ?? 0, 'Late refills': r?.lateRefills ?? 0,
     'Scheduled through bar': r?.through ? r.through / BAR : '—',
-    'Peak': db(r?.peak), 'Starts': state.starts, 'Stops': state.stops, 'Errors': state.errors,
+    'Mix peak': db(r?.mixPeak), 'Output peak': db(r?.peak), 'Starts': state.starts, 'Stops': state.stops, 'Errors': state.errors,
   }
 
   return (
@@ -61,7 +59,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
         </div>
         <span role="status" className={'status ' + status}>{status}</span>
       </header>
-      <p className="milestone">M1a / Transport and playback</p>
+      <p className="milestone">M1b / Instrument rack and groove</p>
       <h1>Developer playground</h1>
       <section aria-label="Transport">
         <div className="transport">
@@ -75,6 +73,11 @@ export function Playground({ prepare }: { prepare: Prepare }) {
         </div>
         {state.message && <p role="alert">{state.message}</p>}
         <div className="controls">
+          <label>Preset
+            <select value={state.preset.id} disabled={busy} onChange={e => controller.current?.selectPreset(e.target.value)}>
+              {presets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
           <label>Tempo (BPM)
             <select disabled={busy} value={tempo}
               onChange={e => controller.current?.configure(Number(e.target.value), mode)}>
@@ -89,26 +92,14 @@ export function Playground({ prepare }: { prepare: Prepare }) {
             </select>
           </label>
           <label>Volume · {volume === -60 ? 'Muted' : volume + ' dB'}
-            <input type="range" aria-label="Volume" min="-60" max="-6" value={volume}
+            <input type="range" aria-label="Volume" min="-60" max="0" value={volume}
               onChange={e => controller.current?.setVolume(e.target.valueAsNumber)} />
           </label>
         </div>
       </section>
-      <section aria-label="Percussion">
-        <h2>Percussion <span>2 bars · 4/4</span></h2>
-        {groove.map(part => (
-          <div className="pattern" key={part.id}>
-            <span>{part.id}</span>
-            <div className="steps" role="img" aria-label={part.id + ' on steps ' +
-              hits.filter(h => h.part === part).map(h => h.tick / STEP + 1).join(', ')}>
-              {steps.map(i => {
-                const hit = hits.find(h => h.part === part && h.tick === i * STEP)
-                return <i key={i} className={playing && i === step ? 'cursor' : ''}
-                  style={hit ? {backgroundColor: 'rgb(161 243 207 / ' + hit.velocity + ')'} : undefined} />
-              })}
-            </div>
-          </div>
-        ))}
+      <section aria-label="Instrument rack">
+        <Rack preset={state.preset} mix={state.mix} bar={bar} step={playing ? step : -1}
+          player={() => controller.current} />
         <div className="signal">
           Output <meter aria-label="Output level" value={r?.level ?? 0} max={1} /> {db(r?.level)}
         </div>

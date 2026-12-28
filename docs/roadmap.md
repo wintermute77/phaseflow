@@ -57,6 +57,11 @@ Record browser, machine, duration, scheduling lead time, late or missed events, 
 - Program an original 16-bar phrase with shorter repeated patterns, deliberate variation and seamless repetition.
 - Expose part inspection and basic mute/solo or audition controls.
 
+**Implementation** — [Deep Groove](experiments/m1b-groove.md) is an original, sample-free 16-bar Phrase with independent kick, hat, backbeat, bass and chord channels. The playground offers mute, solo, gain trim, bass ducking and chord echoes. The stopped-only preset selector retains the M1a percussion for comparison. See [ADR 0003](decisions/0003-instrument-rack.md) for ownership and routing.
+
+- [x] Before the listening adjustments, both scheduling modes passed the six short Chrome trials with 526 of 526 callbacks each, including verified hidden tabs and local build workloads.
+- [x] Ben [accepted Deep Groove](experiments/m1b-groove.md#listening-sign-off) on 28 December 2026 after listening to the revised bass phrasing and playback level.
+
 ### M1c — Reliability spike
 
 - Exercise a repeated phrase for at least 15–30 minutes on the owner's desktop.

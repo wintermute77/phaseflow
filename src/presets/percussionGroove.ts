@@ -1,7 +1,7 @@
 import { BAR, STEP } from '../engine/core/musicalTime'
-import type { Part } from '../engine/core/pattern'
+import { definePreset, type Part } from '../engine/core/pattern'
 
-const hit = (step: number, velocity: number) => ({ tick: step * STEP, velocity })
+const hit = (step: number, velocity: number) => ({ kind: 'hit' as const, tick: step * STEP, velocity })
 
 export const groove: readonly Part[] = [
   {
@@ -23,3 +23,7 @@ export const groove: readonly Part[] = [
     pattern: { length: BAR, events: [hit(4, .75), hit(12, .85)] },
   },
 ]
+
+export const reference = definePreset({
+  id: 'reference', name: 'Percussion Reference', length: 2 * BAR, parts: groove,
+})
