@@ -1,13 +1,14 @@
+import { reference } from '../../presets/percussionGroove'
 import { expect, test, vi } from 'vitest'
 import { PlaybackController, type Session } from './playbackController'
 import { Scheduler, type Clock } from '../transport/scheduler'
 
 function fake() {
   const clock: Clock = { repeat: vi.fn(), once: vi.fn(), clear: vi.fn(), ticksAt: vi.fn(), now: vi.fn() }
-  const scheduler = new Scheduler(clock, vi.fn())
+  const scheduler = new Scheduler(clock, reference, vi.fn())
   return {
     start: vi.fn<Session['start']>(),
-    setVolume: vi.fn(),
+    setVolume: vi.fn(), setMix: vi.fn(),
     read: () => ({
       ...scheduler.snapshot(), context: 'running', sampleRate: 48000, lookAhead: .1, tick: 0, level: 0,
     }),
@@ -19,7 +20,7 @@ test('preparation, playback and shutdown are idempotent and preserve settings', 
   const audio = fake()
   const prepare = vi.fn(async () => audio)
   const player = new PlaybackController(prepare)
-  expect(player.snapshot()).toMatchObject({status: 'idle', volume: -24, tempo: 124})
+  expect(player.snapshot()).toMatchObject({status: 'idle', volume: -12, tempo: 124})
   player.configure(200, 'recurring')
   expect(player.snapshot().tempo).toBe(124)
   player.configure(132, 'windows')
@@ -29,11 +30,13 @@ test('preparation, playback and shutdown are idempotent and preserve settings', 
   await Promise.all([pending, player.start()])
   await player.start()
   expect(prepare).toHaveBeenCalledOnce()
-  expect(audio.start).toHaveBeenCalledWith({tempo: 132, volume: -24, mode: 'windows'}, expect.any(Function))
+  expect(audio.start).toHaveBeenCalledWith(expect.objectContaining({
+    tempo: 132, volume: -12, mode: 'windows',
+  }), expect.any(Function))
   player.setVolume(4)
   player.setVolume(-100)
   player.setVolume(NaN)
-  expect(audio.setVolume.mock.calls).toEqual([[-6], [-60]])
+  expect(audio.setVolume.mock.calls).toEqual([[0], [-60]])
   await Promise.all([player.stop(), player.stop()])
   expect(audio.close).toHaveBeenCalledOnce()
   expect(player.snapshot()).toMatchObject({status: 'idle', stops: 1, reading: {tick: 0, active: 0}})
@@ -120,4 +123,39 @@ test('ignores new start and stop requests while releasing a run', async () => {
   finish()
   await shutdown
   expect(player.snapshot().status).toBe('idle')
+})
+
+test('mix changes are live, survive restart and reset on a stopped preset change', async () => {
+  const audio = fake()
+  const player = new PlaybackController(async () => audio)
+  player.configure(100, 'windows')
+  player.setVolume(-20)
+  await player.start()
+  player.selectPreset('reference')
+  expect(player.snapshot().preset.id).toBe('deep')
+  player.setChannel('Hat', { trim: -50 })
+  player.setChannel('Bass', { solo: true, trim: 50 })
+  player.setChannel('Bass', { trim: NaN })
+  player.setChannel('Unknown', { mute: true })
+  player.setEffect('echoes', false)
+  player.setEffect('ducking', false)
+  const { mix } = player.snapshot()
+  expect(mix.channels.Hat?.trim).toBe(-24)
+  expect(mix.channels.Bass).toEqual({ mute: false, solo: true, trim: 6 })
+  expect(mix.channels.Unknown).toBeUndefined()
+  expect(audio.setMix).toHaveBeenLastCalledWith(mix)
+  expect(mix).toMatchObject({ ducking: false, echoes: false })
+  await player.stop()
+  await player.start()
+  expect(audio.start.mock.calls[1]?.[0].mix).toEqual(mix)
+  player.resetMix()
+  expect(player.snapshot().mix).toMatchObject({ ducking: true, echoes: true, channels: { Bass: { solo: false, trim: 0 } } })
+  player.setChannel('Hat', { mute: true })
+  await player.stop()
+  player.selectPreset('reference')
+  expect(player.snapshot()).toMatchObject({
+    preset: { id: 'reference' }, tempo: 100, mode: 'windows', volume: -20,
+    mix: { channels: { Hat: { mute: false } } },
+  })
+  expect(player.snapshot().mix.channels.Bass).toBeUndefined()
 })

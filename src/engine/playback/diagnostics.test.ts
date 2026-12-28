@@ -5,7 +5,7 @@ import { BAR } from '../core/musicalTime'
 import { Diagnostics } from './diagnostics'
 
 test('duplicates cannot hide missing events and only completed bars are assessed', () => {
-  const stats = new Diagnostics()
+  const stats = new Diagnostics(groove)
   const hits = occurrences(groove, 0, BAR)
   for (const hit of hits.slice(1)) stats.record(hit, 50)
   const duplicate = hits[1]
@@ -20,7 +20,7 @@ test('duplicates cannot hide missing events and only completed bars are assessed
 })
 
 test('separates at-risk leads and non-positive leads from safe callbacks', () => {
-  const stats = new Diagnostics()
+  const stats = new Diagnostics(groove)
   occurrences(groove, 0, BAR).slice(0, 5).forEach((hit, i) => stats.record(hit, [-1, 0, 1, 9, 10][i] ?? 0))
   expect(stats.snapshot()).toMatchObject({ minMs: -1, medianMs: 1, atRisk: 2, late: 2 })
 })

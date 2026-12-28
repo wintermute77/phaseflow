@@ -1,6 +1,5 @@
 import { BAR } from '../core/musicalTime'
-import { occurrences, type Occurrence } from '../core/pattern'
-import { groove } from '../../presets/percussionGroove'
+import { occurrences, type Occurrence, type Part } from '../core/pattern'
 
 export const TRIAL_START = 4 * BAR
 export const TRIAL_END = TRIAL_START + 64 * BAR
@@ -15,10 +14,10 @@ export class Diagnostics {
   private minimum = Infinity
   private counts = {
     expected: 0, observed: 0, missed: 0, duplicates: 0, late: 0, atRisk: 0,
-    refills: 0, lateRefills: 0, peak: 0, signalSamples: 0, completedBars: 0,
+    refills: 0, lateRefills: 0, mixPeak: 0, peak: 0, signalSamples: 0, completedBars: 0,
   }
 
-  constructor(private start = 0, private end = Infinity) {
+  constructor(private parts: readonly Part[], private start = 0, private end = Infinity) {
     this.nextBar = start
   }
 
@@ -47,14 +46,15 @@ export class Diagnostics {
     if (late) this.counts.lateRefills++
   }
 
-  advance(tick: number, level: number) {
+  advance(tick: number, level: number, mix = 0) {
     if (tick >= this.start && tick < this.end) {
+      this.counts.mixPeak = Math.max(this.counts.mixPeak, mix)
       this.counts.peak = Math.max(this.counts.peak, level)
       if (level > 0.00001) this.counts.signalSamples++
     }
     while (this.nextBar + BAR <= Math.min(tick, this.end)) {
       const keys = this.seen.get(this.nextBar)
-      for (const event of occurrences(groove, this.nextBar, this.nextBar + BAR)) {
+      for (const event of occurrences(this.parts, this.nextBar, this.nextBar + BAR)) {
         this.counts.expected++
         if (!keys?.has(identity(event))) this.counts.missed++
       }

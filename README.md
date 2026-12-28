@@ -8,7 +8,7 @@ The music should develop enough to stay interesting over hours without constantl
 
 ## Project status
 
-**M1a — Transport and playback.** The playground plays an original, fixed two-bar percussion pattern. The 16-bar groove belongs to M1b. Autonomous generation and arrangement come later. Live Cloudflare deployment is pending owner verification.
+**M1b — Instrument rack and groove.** Deep Groove is a hand-authored, repeating 16-bar Phrase. The original two-bar percussion remains available for comparison. Ben [accepted the revised groove](docs/experiments/m1b-groove.md#listening-sign-off) on 28 December 2026. Autonomous generation and arrangement come later. Live Cloudflare deployment is pending owner verification.
 
 ## Design documentation
 
@@ -58,14 +58,17 @@ Open the local URL printed by Vite. Stop the server with Ctrl+C. Use `pnpm insta
 
 ## Audition the groove
 
-Start with a comfortable system volume. Open the Vite URL in Chrome and press **Start**. The kick, offbeat hat and backbeat use Tone.js synthesis without samples. Listen for the quieter extra hat at the end of bar two. The highlighted step follows playback.
+Open the local Vite URL in Chrome at a comfortable system volume. Press **Start** to hear **Deep Groove**. Both presets use original Tone.js synthesis throughout, with no samples or external audio requests.
 
-- The initial settings are 124 BPM, −24 dB and recurring registrations. The bottom of the volume range mutes playback. Volume changes are live.
-- **Stop** resets position. Select a different tempo (100–150 BPM) or switch to **Successive windows** while stopped. Restart from bar one. Both modes should sound the same.
-- **Diagnostics** shows sampled output, scheduling lead, registrations and event counts. The previous run remains available until the next Start. Expand **Run data** for the raw snapshot. The nested trial summary covers bars 5–68 only.
+- The initial settings are 124 BPM, −12 dB and recurring registrations. The master slider reaches unity gain (0 dB). The bottom of the master volume range mutes playback.
+- The bar counter continues through repetitions. The Phrase strip wraps after 16 bars. The highlighted pair of bars shows the current sixteenth-note grid, with dim extensions for sustained notes. A label such as `3 · A1×3` means A1 starts on step three of this pair and lasts three sixteenths.
+- **M** mutes a Part. **S** solos one or more Parts together. Mute wins over solo. Sliders trim each Part by −24 to +6 dB. Muted Parts continue on the same timeline.
+- Compare **Bass ducking** with kick and bass soloed together. Compare **Chord echoes** with the chords soloed and again in the full mix. **Reset mix** clears mute, solo and trim adjustments and restores both effects.
+- **Stop** resets position and keeps the mix. While stopped, change tempo (100–150 BPM), scheduling strategy or preset. Selecting **Percussion Reference** restores the original M1a material. Changing presets resets Part controls and preserves tempo, strategy and master volume.
+- **Diagnostics** shows sampled pre-limiter and output peaks, callback lead, registrations and event counts. Expand **Run data** for the snapshot. The nested trial measures bars 5–36 for Deep Groove and 5–68 for Percussion Reference.
 - If the browser interrupts audio, use **Retry** once output is available. Check Chrome's site audio permission and the selected audio device if the meter moves without sound.
 
-For listening sign-off, compare several loops of each mode. Stop and restart mid-beat, switch tabs and run a local build while listening. Note the mode, tempo, browser, bar and workload for any clicks, gaps, double hits, harshness or drift. See the [trial report](docs/experiments/m1a-playback-reliability.md).
+For future listening comparisons, follow the [listening checklist](docs/experiments/m1b-groove.md#listening-sign-off). The [M1a results](docs/experiments/m1a-playback-reliability.md) cover the percussion reference only.
 
 ## Verification
 
@@ -80,10 +83,11 @@ Vitest covers headless timing, scheduling, controller lifecycle and static UI re
 
 ```sh
 pnpm test:e2e
+pnpm test:groove
 pnpm test:reliability
 ```
 
-Use installed Google Chrome. The short suite runs headless. The reliability suite plays audible percussion in temporary Chrome profiles for about 14 minutes. Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
+Use installed Google Chrome. The short suite runs headless. The two instrumented suites play audible music in temporary Chrome profiles. Allow about eight minutes for `test:groove` (M1b) or 14 minutes for `test:reliability` (M1a). Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:groove` or `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
 
 Check hot reload separately with `pnpm dev`. Start playback and edit the playground component. Verify that playback stops, the UI returns to idle and one Start produces only one groove. Revert the test edit.
 

@@ -1,12 +1,16 @@
+import { deepGroove, presets } from '../../presets/deepGroove'
+import { defaultMix, type Mix, type Channel } from './mix'
+import type { Preset } from '../core/pattern'
 import type { Mode, Scheduler } from '../transport/scheduler'
 
 type Status = 'idle' | 'preparing' | 'playing' | 'stopping' | 'error'
-export type Settings = { tempo: number; volume: number; mode: Mode }
+export type Settings = { tempo: number; volume: number; mode: Mode; preset: Preset; mix: Mix }
 export type Reading = ReturnType<Scheduler['snapshot']> & {
   tick: number; context: string; sampleRate: number; lookAhead: number; level: number
 }
 export interface Session {
   start(settings: Settings, fail: (error: unknown) => void): void
+  setMix(mix: Mix): void
   setVolume(db: number): void
   read(): Reading
   close(): Promise<void>
@@ -15,7 +19,10 @@ export type Prepare = () => Promise<Session>
 
 export class PlaybackController {
   private status: Status = 'idle'
-  private settings: Settings = { tempo: 124, volume: -24, mode: 'recurring' }
+  private settings: Settings = {
+    tempo: 124, volume: -12, mode: 'recurring',
+    preset: deepGroove, mix: defaultMix(deepGroove),
+  }
   private session?: Session
   private previous?: Reading
   private generation = 0
@@ -53,9 +60,41 @@ export class PlaybackController {
     this.update()
   }
 
+  selectPreset(id: string) {
+    const preset = presets.find(p => p.id === id)
+    if (!preset || preset === this.settings.preset || this.disposed || !['idle', 'error'].includes(this.status)) return
+    this.settings = { ...this.settings, preset, mix: defaultMix(preset) }
+    this.previous = undefined
+    this.update('Selected ' + preset.name)
+  }
+
+  private apply(mix: Mix) {
+    if (this.disposed) return
+    this.settings = { ...this.settings, mix }
+    this.session?.setMix(mix)
+    this.update()
+  }
+
+  setChannel(id: string, patch: Partial<Channel>) {
+    const { mix } = this.settings
+    if (!Object.hasOwn(mix.channels, id)) return
+    const next = { ...mix.channels[id], ...patch }
+    if (next.trim === undefined || !Number.isFinite(next.trim)) return
+    const channel = { mute: !!next.mute, solo: !!next.solo, trim: Math.max(-24, Math.min(6, next.trim)) }
+    this.apply({ ...mix, channels: { ...mix.channels, [id]: channel } })
+  }
+
+  setEffect(effect: 'ducking' | 'echoes', enabled: boolean) {
+    this.apply({ ...this.settings.mix, [effect]: enabled })
+  }
+
+  resetMix() {
+    this.apply(defaultMix(this.settings.preset))
+  }
+
   setVolume(db: number) {
     if (this.disposed || !Number.isFinite(db)) return
-    this.settings.volume = Math.max(-60, Math.min(-6, db))
+    this.settings.volume = Math.max(-60, Math.min(0, db))
     this.session?.setVolume(this.settings.volume)
     this.update()
   }

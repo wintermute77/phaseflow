@@ -1,7 +1,8 @@
+import { deepGroove } from '../../presets/deepGroove'
 import { expect, test, vi } from 'vitest'
 import { BAR, STEP } from '../core/musicalTime'
-import { occurrences } from '../core/pattern'
-import { groove } from '../../presets/percussionGroove'
+import { occurrences, type Occurrence } from '../core/pattern'
+import { groove, reference } from '../../presets/percussionGroove'
 import { Scheduler, toTransportTicks, type Clock } from './scheduler'
 
 // Synthetic clock in domain ticks with a 1 ms tick for straightforward lead-time checks.
@@ -43,7 +44,7 @@ for (const mode of ['recurring', 'windows'] as const) {
   test(mode + ' matches the score for 1,000 bars and rejects stale callbacks', () => {
     const clock = new FakeClock()
     const fired: string[] = []
-    const scheduler = new Scheduler(clock, (event, time) => fired.push([event.tick, event.part.id, time].join('/')))
+    const scheduler = new Scheduler(clock, reference, (event, time) => fired.push([event.tick, event.part.id, time].join('/')))
     scheduler.start(mode)
     const stale = [...clock.jobs.values()]
     for (let n = 0; n < 1000; n++) {
@@ -69,7 +70,7 @@ for (const mode of ['recurring', 'windows'] as const) {
 test('late refill skips expired material and resumes at the next safe occurrence', () => {
   const clock = new FakeClock()
   const play = vi.fn()
-  const scheduler = new Scheduler(clock, play)
+  const scheduler = new Scheduler(clock, reference, play)
   scheduler.start('windows')
   const refill = [...clock.jobs.values()].find(job => job.period)
   clock.current = 5 * BAR + STEP
@@ -81,3 +82,24 @@ test('late refill skips expired material and resumes at the next safe occurrence
   clock.bar(5 * BAR)
   expect(play).toHaveBeenCalled()
 })
+
+for (const mode of ['recurring', 'windows'] as const) {
+  test(mode + ' schedules each pitched occurrence through two complete phrase seams', () => {
+    const clock = new FakeClock()
+    const played: Occurrence[] = []
+    const scheduler = new Scheduler(clock, deepGroove, event => played.push(event), 36 * BAR)
+    scheduler.start(mode)
+    if (mode === 'windows') expect(scheduler.snapshot().through).toBe(2 * BAR)
+    for (let n = 0; n < 36; n++) {
+      clock.bar(n * BAR)
+      scheduler.advance((n + 1) * BAR, .1, .4)
+    }
+    expect(played).toEqual(occurrences(deepGroove.parts, 0, 36 * BAR))
+    expect(scheduler.snapshot().trial).toMatchObject({
+      expected: 526, observed: 526, missed: 0, duplicates: 0, mixPeak: .4, peak: .1,
+    })
+    expect(scheduler.snapshot().maximum).toBeLessThanOrEqual(mode === 'windows' ? 60 : 263)
+    scheduler.dispose()
+    expect(clock.jobs.size).toBe(0)
+  })
+}

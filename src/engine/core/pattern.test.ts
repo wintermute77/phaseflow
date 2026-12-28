@@ -16,7 +16,7 @@ test('adjacent windows contain each boundary once, including partial and empty r
 
 test('preserves simultaneous Part and Event order', () => {
   const part: Part = { id: 'A', instrument: 'hat', role: 'Test', pattern: {
-    length: BAR, events: [{ tick: 0, velocity: 1 }, { tick: 0, velocity: .5 }],
+    length: BAR, events: [{ kind: 'hit', tick: 0, velocity: 1 }, { kind: 'hit', tick: 0, velocity: .5 }],
   } }
   expect(occurrences([part, ...groove], 0, 1).map(e => [e.part.id, e.index]))
     .toEqual([['A', 0], ['A', 1], ['Kick', 0]])
@@ -25,7 +25,7 @@ test('preserves simultaneous Part and Event order', () => {
 test.each([[0, 0, 1], [-1, 0, 1], [1.5, 0, 1], [24, 24, 1], [24, -1, 1],
   [24, 0, NaN], [24, 0, 1.1], [24, 0, 0]])('rejects invalid pattern %s %s %s', (length, tick, velocity) => {
   const part: Part = { id: 'test', role: 'test', instrument: 'hat', pattern: {
-    length, events: [{tick, velocity}],
+    length, events: [{kind: 'hit', tick, velocity}],
   } }
   expect(() => occurrences([part], 0, BAR)).toThrow(RangeError)
 })

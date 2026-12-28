@@ -1,7 +1,6 @@
 import { BAR, BEAT } from '../core/musicalTime'
-import { occurrences, type Occurrence } from '../core/pattern'
+import { occurrences, type Occurrence, type Preset } from '../core/pattern'
 import { Diagnostics, TRIAL_END, TRIAL_START } from '../playback/diagnostics'
-import { groove } from '../../presets/percussionGroove'
 
 export type Mode = 'recurring' | 'windows'
 type Callback = (time: number) => void
@@ -25,13 +24,18 @@ export class Scheduler {
   private disposed = false
   private maximum = 0
   private registered = 0
-  private stats = new Diagnostics()
-  private trial = new Diagnostics(TRIAL_START, TRIAL_END)
+  private stats: Diagnostics
+  private trial: Diagnostics
 
   constructor(
     private clock: Clock,
+    private preset: Preset,
     private play: (event: Occurrence, time: number) => void,
-  ) {}
+    trialEnd = TRIAL_END,
+  ) {
+    this.stats = new Diagnostics(preset.parts)
+    this.trial = new Diagnostics(preset.parts, TRIAL_START, trialEnd)
+  }
 
   private track(id: number, tick = Infinity) {
     this.ids.set(id, tick)
@@ -42,11 +46,11 @@ export class Scheduler {
   start(mode: Mode) {
     if (this.disposed || this.ids.size) return
     if (mode === 'recurring') {
-      for (const event of occurrences(groove, 0, 2 * BAR)) {
-        this.track(this.clock.repeat(event.tick, 2 * BAR, time => {
+      for (const event of occurrences(this.preset.parts, 0, this.preset.length)) {
+        this.track(this.clock.repeat(event.tick, this.preset.length, time => {
           if (this.disposed) return
-          const cycle = Math.round((this.clock.ticksAt(time) - event.tick) / (2 * BAR))
-          this.fire({ ...event, tick: event.tick + cycle * 2 * BAR }, time)
+          const cycle = Math.round((this.clock.ticksAt(time) - event.tick) / this.preset.length)
+          this.fire({ ...event, tick: event.tick + cycle * this.preset.length }, time)
         }))
       }
     } else {
@@ -63,7 +67,7 @@ export class Scheduler {
   }
 
   private fill(end: number) {
-    for (const event of occurrences(groove, this.cursor, end)) {
+    for (const event of occurrences(this.preset.parts, this.cursor, end)) {
       const id = this.clock.once(event.tick, time => {
         if (this.disposed || !this.ids.delete(id)) return
         this.fire(event, time)
@@ -93,9 +97,9 @@ export class Scheduler {
     this.fill(end)
   }
 
-  advance(tick: number, level: number) {
-    this.stats.advance(tick, level)
-    this.trial.advance(tick, level)
+  advance(tick: number, level: number, mix = 0) {
+    this.stats.advance(tick, level, mix)
+    this.trial.advance(tick, level, mix)
   }
 
   snapshot() {
