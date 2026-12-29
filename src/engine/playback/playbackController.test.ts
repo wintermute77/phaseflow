@@ -184,3 +184,30 @@ test('seed, mode, mix and command ownership across a generated restart', async (
   player.configure(124, 'recurring')
   expect(player.snapshot().mode).toBe('recurring')
 })
+
+test('generated material reconciles channels without retaining an absent solo or resetting shared controls', () => {
+  const player = new PlaybackController(async () => fake())
+  player.selectPreset('generated')
+  expect(player.snapshot().options).toMatchObject({
+    harmony: 'full', voicing: 'mixed', arp: 'independent', voice: 'pluck', arpRhythm: 'strict',
+  })
+  const full = player.snapshot().options
+  player.setEffect('arpeggioEchoes', false)
+  player.setEffect('echoes', false)
+  player.setChannel('Arpeggio', { solo: true, trim: -4 })
+  player.setChannel('Chords', { trim: -2 })
+  player.setVolume(-18)
+  player.configure(130, 'windows')
+  player.setSeed(6)
+  expect(player.snapshot().mix.arpeggioEchoes).toBe(false)
+  expect(player.snapshot().mix.channels.Arpeggio?.solo).toBe(true)
+  player.configureGroove({ ...full, harmony: 'chords' })
+  expect(player.snapshot().mix.channels.Arpeggio).toBeUndefined()
+  player.configureGroove(full)
+  expect(player.snapshot()).toMatchObject({
+    volume: -18, tempo: 130,
+    mix: { echoes: false, arpeggioEchoes: true, channels: {
+      Arpeggio: { trim: 0, mute: false, solo: false }, Chords: { trim: -2 },
+    } },
+  })
+})

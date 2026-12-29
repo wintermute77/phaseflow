@@ -63,14 +63,14 @@ Open the local Vite URL in Chrome at a comfortable system volume. Press **Start*
 - The initial settings are 124 BPM, −12 dB and recurring registrations. The master slider reaches unity gain (0 dB). The bottom of the master volume range mutes playback.
 - The bar counter continues through repetitions. The Phrase strip wraps after 16 bars. The highlighted pair of bars shows the current sixteenth-note grid, with dim extensions for sustained notes. A label such as `3 · A1×3` means A1 starts on step three of this pair and lasts three sixteenths.
 - **M** mutes a Part. **S** solos one or more Parts together. Mute wins over solo. Sliders trim each Part by −24 to +6 dB. Muted Parts continue on the same timeline.
-- Compare **Bass ducking** with kick and bass soloed together. Compare **Chord echoes** with the chords soloed and again in the full mix. **Reset mix** clears mute, solo and trim adjustments and restores both effects.
+- Compare **Bass ducking** with kick and bass soloed together. Compare **Chord echoes** with the chords soloed and again in the full mix. **Reset mix** clears mute, solo and trim adjustments and restores the default effects.
 - **Stop** resets position and keeps the mix. While stopped, change tempo (100–150 BPM), scheduling strategy or preset. Selecting **Percussion Reference** restores the original M1a material. Changing presets resets Part controls and preserves tempo, strategy and master volume.
 - **Diagnostics** shows sampled pre-limiter and output peaks, callback lead, registrations and event counts. Expand **Run data** for the snapshot. The nested trial measures bars 5–36 for Deep Groove and 5–68 for Percussion Reference.
 - If the browser interrupts audio, use **Retry** once output is available. Check Chrome's site audio permission and the selected audio device if the meter moves without sound.
 
 For future listening comparisons, follow the [listening checklist](docs/experiments/m1b-groove.md#listening-sign-off). The [M1a results](docs/experiments/m1a-playback-reliability.md) cover the percussion reference only.
 
-### Audition generated bass, percussion and chords
+### Audition generated bass, percussion, chords and arpeggio
 
 Choose **Generative Groove** while stopped. Try seeds **124**, **77** and **6**, or append `?seed=77` to the local URL. A direct visit without a seed keeps Deep Groove as the fixed reference. **New seed** draws a fresh unsigned 32-bit number. **Restart** repeats the opening and clears live composition commands while preserving the tempo and mix.
 
@@ -79,6 +79,10 @@ Generated playback uses successive windows. **Hold** freezes automatic changes, 
 **Percussion** defaults to weighted ghost hats and a generated backbeat. Select **Fixed · M2a** for the accepted bass-only experiment or **Euclidean** for more even secondary hat placement. **Pattern lengths** compares matched, independent and extended cycles. **Fills** compares independent, isolated and paired endings in Subtle mode. Change these settings while stopped. Hold and Vary are independent per generated Part.
 
 **Phrasing** defaults to Moderate for generated drums. Compare `?seed=77&phrasing=subtle` (original M2b), `?seed=77&phrasing=moderate` and `?seed=77&phrasing=pronounced`. Stop before changing modes. Moderate and Pronounced use the same musical intentions at different strengths over independent fills. **Hide musical cues** removes timing and Pattern hints while listening. Lilac marks temporary Phrase edits. Held Parts skip new gestures and any prepared gesture still resolves on time. See the [five-minute comparison](docs/experiments/m2b1-musical-phrasing.md).
+
+Selecting **Generative Groove** from the preset menu starts with **Chords + arpeggio**, Mixed voicing, Independent behaviour, Warm pluck and Strict rhythm. Older seed-only links retain the authored accompaniment. Try `?seed=77&harmony=full&arp=independent&voice=pluck&arpRhythm=strict` for the selected groove. Change **Arpeggio behaviour** and **Arpeggio voice** while stopped. For replay compatibility, seed links omitting these options retain Response and Chord. The Arpeggio Part has its own mute, solo, trim and **Arpeggio echoes** switch. Hold, Release and Vary target the next unprepared Arpeggio cycle, eight bars for Response or two for Independent. Switching harmonic material while stopped keeps shared channels and removes absent ones.
+
+With Independent selected, change **Arpeggio rhythm** while stopped. The [M2c.2 rhythm comparison](docs/experiments/m2c-harmonic-colour.md#m2c2-rhythm-comparison) uses `arpRhythm=current` (original timing and default for old links), `strict` (eighth notes) or `weighted` (eighth notes with occasional pickups). Response ignores this setting. The dotted-eighth delay is identical across treatments.
 
 **Harmonic material** compares the approved authored groove with a repeating eight-bar A minor progression. Try `?seed=77&harmony=authored` and `?seed=77&harmony=chords&voicing=mixed`. Generated chords and bass follow the current harmony even while held. The chord rhythm evolves on four-bar boundaries. See the [M2c.1 listening comparison](docs/experiments/m2c-harmonic-colour.md).
 

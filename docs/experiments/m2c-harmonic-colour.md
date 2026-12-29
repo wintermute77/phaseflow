@@ -1,8 +1,112 @@
 # M2c — Harmonic colour and integration
 
+## M2c.2 rhythm comparison
+
+In Chrome, enable **Hide musical cues**. Keep seed 77, 124 BPM, Weighted percussion, Independent lengths, Moderate phrasing, Mixed voicing, Independent arpeggio, Warm pluck, default mix and both echoes. Listen for 32 bars (about a minute) per pass. Stop before changing **Arpeggio rhythm**. The local preview links select each treatment.
+
+| Pass | Timing | Listen for |
+|---|---|---|
+| [A · Current](http://127.0.0.1:4173/?seed=77&harmony=full&arp=independent&voice=pluck&arpRhythm=current) | Original sixteenth positions | Does the opening pluck feel detached from the kick? |
+| [B · Strict](http://127.0.0.1:4173/?seed=77&harmony=full&arp=independent&voice=pluck&arpRhythm=strict) | Eighth-note grid | Is the line easier to follow? Does it feel too regular? |
+| [C · Weighted](http://127.0.0.1:4173/?seed=77&harmony=full&arp=independent&voice=pluck&arpRhythm=weighted) | Strict with occasional pickups | Do the quick pairs help the phrase along? |
+
+After listening, try the preferred setting with seeds 6 and 124. Briefly turn off **Arpeggio echoes** to hear the underlying rhythm. Check whether the groove remains comfortable and the line stays in the background.
+
+**Listening decision.** Ben selected Strict. The sixteenth-note pickups in Weighted sounded awkward even when connected to a beat. Use Independent with Warm pluck and Strict for the M2c.3 integrated run. Weighted percussion and the dotted-eighth delay remain unchanged. The five-minute run with background playback, build load and human listening is still pending.
+
+### Timing details
+
+For seed 77 the first pluck moves from rack step 2 to step 3 under Strict and Weighted. Weighted differs from Strict in bars 14 and 22 (25.5 and 41 seconds from the start). For an earlier comparison, seed 124 introduces its first pickup at 3.3 seconds in bar 2, and seed 6 at 10.5 seconds in bar 6. Restore cues to see actual steps and the temporary Pickup label. The grid affects note attacks alone. The unchanged dotted-eighth delay can still land between eighth notes.
+
+The two-bar opening pair keeps its Strict timing. A pickup moves the closing pair together so the first pluck leads directly into a quarter-note beat. It never follows another ornamented cycle and is suppressed during Hold, thinning and strong Phrase endings. The unchanged Response behaviour still follows actual stabs.
+
+### Rhythm verification
+
+Across seeds 0–99 and 256 bars per seed, each treatment played 59,052 notes (4.61 per two bars). Pitches, velocities, durations, underlying motif decisions and the other five Parts matched across treatments. These counts exclude echoes.
+
+| Treatment | On beat | Second sixteenth | Eighth offbeat | Fourth sixteenth |
+|---|---:|---:|---:|---:|
+| Current | 1,543 | 21,928 | 23,376 | 12,205 |
+| Strict | 13,748 | 0 | 45,304 | 0 |
+| Weighted | 15,089 | 0 | 40,896 | 3,067 |
+
+Weighted introduced 3,067 connected pickups in 9,009 full repetitions outside strong endings (34.0%). No placement required fallback to Strict. A separate crowded-pattern test checks fallback.
+
+Three muted 32-bar Chrome runs on seed 77 each delivered 662 of 662 Events. There were no missed, late or duplicate callbacks and no late refills.
+
+| Rhythm | Minimum lead | Sampled mix peak | Sampled output peak |
+|---|---:|---:|---:|
+| Current | 42.08 ms | 0.499 | 0.126 |
+| Strict | 42.59 ms | 0.496 | 0.125 |
+| Weighted | 41.99 ms | 0.503 | 0.127 |
+
+All 100 unit tests passed. Eleven Chrome scenarios passed in the full run. The new rhythm selector scenario passed on rerun after correcting its test locator to use the accessible combobox name.
+
+## M2c.2 listening comparison
+
+Ben heard the sparse response as an extension of the chord stabs. This comparison tests whether a recurring motif can be followed independently while staying in the background.
+
+In Chrome, enable **Hide musical cues**. Use 124 BPM, Weighted percussion, Independent lengths, Moderate phrasing, Mixed voicing, both echoes and the default mix. Allow 32 bars (about a minute) per pass. Stop before switching behaviour or voice. Each link below assumes the local preview on port 4173.
+
+| Pass | Behaviour | Voice | Listen for |
+|---|---|---|---|
+| [A](http://127.0.0.1:4173/?seed=77&harmony=full&arp=response&voice=chord) | Response | Chord | Original reference |
+| [B](http://127.0.0.1:4173/?seed=77&harmony=full&arp=response&voice=pluck) | Response | Warm pluck | Does timbre alone separate the reply? |
+| [C](http://127.0.0.1:4173/?seed=77&harmony=full&arp=independent&voice=chord) | Independent | Chord | Compare with A for rhythmic identity |
+| [D](http://127.0.0.1:4173/?seed=77&harmony=full&arp=independent&voice=pluck) | Independent | Warm pluck | Can the motif sit comfortably behind the groove? |
+
+Repeat the preferred combination with seeds 6 and 124. Try muting and restoring Arpeggio, then turn off Arpeggio echoes. Is its absence noticeable? Can you follow the line without it demanding attention? Listen for repetitive accents, crowded echoes, loss of harmonic clarity or interference with the bass and Phrase endings. Record the seed, bar and controls for any awkward moment.
+
+**Listening feedback.** Ben found B and D convincing. In C, the independent line and chord stabs were difficult to distinguish with the shared voice. Warm pluck suits both behaviours in this groove. Instrument choice remains contextual. Isolated plucks immediately after the kick prompted the rhythm comparison above.
+
+### Inspecting the independent motif
+
+Restore cues and open Composition decisions. The first two notes anchor a syncopated four-to-six-note motif. It repeats every two bars, adapting to the prevailing triad even under Hold. Automatic changes occur after 16–32 bars. Vary can edit a held motif at the next unprepared two-bar boundary. Thinned means one or two closing notes were dropped for this repetition. Phrase ending reserves the last beat for other Parts by clearing attacks and first echoes. Neither temporary edit increments the revision.
+
+Both Instruments use the same dotted-eighth echo settings. The pluck uses a modified triangle waveform with a short envelope and a 2.2 kHz low-pass filter. Both independent treatments receive a 3 dB reduction before the user trim and echo send.
+
+### Independent motif verification
+
+Across 100 seeds and 256 bars each, ordinary thinning affected 3,025 of 12,800 repetitions (23.6%). The generator recalled the original idea 283 times. The simulation checked each repetition both with and without strong ending clearance. Separate checks covered 10,000 bars of bounded state, unchanged response scores, Hold across strong endings and deterministic replay under different preparation windows.
+
+In muted Chrome, eight bars of solo Independent on seed 77 measured approximately −64.0 dBFS RMS with Chord and −64.9 with Warm pluck. Sampled peaks were −45.1 and −42.1 dBFS respectively. These measurements informed initial level matching.
+
+Each muted Chrome pass completed 32 bars with no missed, duplicate or late callbacks and no late refills. Sampled mix peaks stayed below 0.51 and output peaks below 0.13. All 92 unit tests and 11 Chrome scenarios passed. The comparison scenario also passed after the final diagnostic label changes.
+
+| Pass | Expected and confirmed Events | Minimum lead | Maximum active IDs |
+|---|---:|---:|---:|
+| A | 611 | 42.36 ms | 44 |
+| B | 611 | 42.91 ms | 44 |
+| C | 662 | 34.31 ms | 46 |
+| D | 662 | 40.44 ms | 46 |
+
+### Inspecting the responses
+
+Restore cues and open Composition decisions. Each eight-bar motif selects one or two two-bar spans. The rack displays the realised slice. Rest means no response was planned. Omitted means a planned response could not fit. Shortened indicates fewer notes or a shorter final note. Changes to underlying ideas use the next unprepared eight-bar boundary. A held idea still adapts to chord timing and harmony.
+
+Each figure has two to four notes, one or two sixteenths long, spaced two to four steps apart in C4–E5. The independent synth starts 6 dB below the chord voice and uses the same filtered dotted-eighth delay settings. The melodic line can use one interior seventh after a matching seventh stab. No ninths are permitted.
+
+### Original response verification
+
+For 100 seeds × 256 bars × three voicings × two percussion methods × three cycle settings, the original five Parts retained their Events. The 57,600 eight-bar cycles averaged 1.53 planned and 1.39 realised figures. Of 87,966 planned figures, 7,956 were omitted (9.04%) and 16,992 shortened. The 80,010 realised figures averaged 2.78 notes. Among 222,180 notes, 7,302 were sevenths. Mean within-figure movement was 3.80 semitones, with a maximum of nine. Estimated peak demand was three of four available voices including release at 150 BPM.
+
+Cycle contours comprised 20,448 ascending, 18,486 descending, 10,998 arch and 7,668 valley. Decisions comprised 1,800 initial generations, 35,982 repetitions, 3,024 recalls, 3,024 placements, 2,916 density changes, 2,844 endings, 2,772 length changes, 2,772 contour changes and 2,466 rhythmic changes.
+
+An early simulation exposed repeated misses leaving gaps of up to 104 bars. After tuning, seed 17 had one gap of just under 35 bars across each of the 18 configurations. No run repeatedly exceeded 32 bars. A separate 10,000-bar simulation verified bounded state.
+
+Three muted Chrome trials on 29 December 2026 used the original chord foundation and response configurations for 32 complete bars each.
+
+| Seed | Material | Expected and confirmed Events | Minimum lead | Maximum active IDs |
+|---|---|---:|---:|---:|
+| 77 | Chords | 593 | 42.52 ms | 42 |
+| 77 | Full | 611 | 42.04 ms | 44 |
+| 6 | Full | 601 | 39.98 ms | 43 |
+
+All three had zero missed, duplicate or late callbacks and zero late refills. Sampled mix peaks stayed below 0.51 and output peaks below 0.13. All 85 unit tests and ten Chrome scenarios passed. These checks establish scheduling and control behaviour. Musical acceptance requires listening.
+
 ## M2c.1 listening sign-off
 
-Ben selected **Mixed** on 29 December 2026. The harmony was easier to recognise, and the occasional sevenths added colour. Ninths felt jarring in this groove. The revised generator replaces those ninths with sevenths. Use `?seed=124&harmony=chords&voicing=mixed` to audition the revised passage. M2c.2 will add the sparse echoed arpeggio.
+Ben selected **Mixed** on 29 December 2026. The harmony was easier to recognise, and the occasional sevenths added colour. Ninths felt jarring in this groove. The revised generator replaces those ninths with sevenths. Use `?seed=124&harmony=chords&voicing=mixed` to audition the revised passage. This is the foundation for M2c.2.
 
 ## M2c.1 voicing comparison
 

@@ -329,3 +329,152 @@ test('voicing comparison preserves old links and exposes only the selected treat
     await button('Stop').click()
   }
 })
+
+test('full groove routes the echoed response independently and preserves the motif on restart', async ({ page }) => {
+  test.setTimeout(46000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await monitorOutput(page)
+  await page.goto('/?seed=6&harmony=full')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const material = page.getByRole('combobox', { name: 'Harmonic material', exact: true })
+  const arp = page.getByLabel('Arpeggio echoes')
+  const chords = page.getByLabel('Chord echoes')
+  const view = async () => (await reading(page))?.composition
+  const peak = () => page.evaluate(() => window.outputPeak())
+  await expect(material).toHaveValue('full')
+  await expect(page.getByLabel('Chord voicing')).toHaveValue('mixed')
+  await button('Solo Arpeggio').click()
+  await button('Start').click()
+  await expect(button('Hold Arpeggio')).toBeVisible()
+  const opening = (await view())!.realised.Arpeggio!
+  expect(opening.events.length).toBeGreaterThanOrEqual(2)
+  const steps = opening.events.map(e => e.tick / STEP + 1)
+  await expect(page.getByRole('img', { name: 'Arpeggio on steps ' + steps.join(', '), exact: true })).toBeVisible()
+  await expect.poll(peak, { intervals: [50] }).toBeGreaterThan(.0001)
+  await button('Mute Arpeggio').click()
+  await expect.poll(peak).toBe(0)
+  await arp.uncheck()
+  await expect(chords).toBeChecked()
+  await chords.uncheck()
+  await arp.check()
+  await expect(chords).not.toBeChecked()
+  await button('Hold Arpeggio').click()
+  await button('Vary Arpeggio').click()
+  await expect.poll(async () => (await view())?.tracks.Arpeggio?.held, { timeout: 18000 }).toBe(true)
+  expect((await view())?.tracks.Arpeggio?.revision).toBe(1)
+  await button('Release Arpeggio').click()
+  await button('Mute Arpeggio').click()
+  await button('Restart').click()
+  await expect.poll(async () => (await view())?.start).toBe(0)
+  expect((await view())?.realised.Arpeggio).toEqual(opening)
+  await expect(button('Solo Arpeggio')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(peak, { intervals: [50] }).toBeGreaterThan(.0001)
+  await button('Stop').click()
+  await expect.poll(peak).toBe(0)
+  await page.waitForTimeout(550)
+  expect(await peak()).toBe(0)
+  await material.selectOption('chords')
+  await expect(arp).toHaveCount(0)
+  await expect(button('Solo Arpeggio')).toHaveCount(0)
+  await button('Start').click()
+  await expect.poll(peak).toBeGreaterThan(.0001)
+  await button('Stop').click()
+  await material.selectOption('full')
+  await expect(button('Solo Arpeggio')).toHaveAttribute('aria-pressed', 'false')
+  await expect(chords).not.toBeChecked()
+  expect(errors).toEqual([])
+})
+
+test('arpeggio comparison separates voice and behaviour and restarts silently after stop', async ({ page }) => {
+  test.setTimeout(45000)
+  await monitorOutput(page)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/?seed=6&harmony=full&arp=independent&voice=pluck')
+  const arp = page.getByLabel('Arpeggio behaviour')
+  const voice = page.getByLabel('Arpeggio voice')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const peak = () => page.evaluate(() => window.outputPeak())
+  await expect(arp).toHaveValue('independent')
+  await expect(voice).toHaveValue('pluck')
+  await button('Solo Arpeggio').click()
+  const view = async () => (await reading(page))?.composition
+  for (const behaviour of ['independent', 'response']) {
+    await arp.selectOption(behaviour)
+    let opening
+    for (const sound of ['pluck', 'chord']) {
+      await voice.selectOption(sound)
+      await button('Start').click()
+      await expect(arp).toBeDisabled()
+      await expect(voice).toBeDisabled()
+      await expect.poll(async () => (await view())?.arpeggio?.mode).toBe(behaviour)
+      const current = (await view())!
+      expect(current.tracks.Arpeggio?.pattern.length).toBe((behaviour === 'independent' ? 2 : 8) * BAR)
+      opening ??= current.realised.Arpeggio
+      expect(current.realised.Arpeggio).toEqual(opening)
+      await expect.poll(peak, { intervals: [50] }).toBeGreaterThan(.0001)
+      if (behaviour === 'independent' && sound === 'pluck') {
+        await button('Hold Arpeggio').click()
+        await button('Vary Arpeggio').click()
+        await expect.poll(async () => (await view())?.tracks.Arpeggio?.revision, { timeout: 7000 }).toBe(1)
+        expect((await view())?.tracks.Arpeggio?.held).toBe(true)
+        await button('Restart').click()
+        await expect.poll(async () => (await view())?.realised.Arpeggio).toEqual(opening)
+        await page.getByLabel('Arpeggio echoes').uncheck()
+        await expect(page.getByLabel('Chord echoes')).toBeChecked()
+        await button('Mute Arpeggio').click()
+        await expect.poll(peak).toBe(0)
+        await button('Mute Arpeggio').click()
+        await page.getByLabel('Arpeggio echoes').check()
+      }
+      await button('Stop').click()
+      await expect.poll(peak).toBe(0)
+    }
+  }
+  await page.getByLabel('Harmonic material').selectOption('chords')
+  await expect(arp).toHaveCount(0)
+  await expect(voice).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('Independent rhythm restores from URL, locks during playback and replays on restart', async ({ page }) => {
+  const rhythm = page.getByRole('combobox', { name: 'Arpeggio rhythm', exact: true })
+  const behaviour = page.getByRole('combobox', { name: 'Arpeggio behaviour', exact: true })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const view = async () => (await reading(page))?.composition
+  await page.goto('/')
+  await page.getByLabel('Preset').selectOption('generated')
+  await expect(behaviour).toHaveValue('independent')
+  await expect(page.getByLabel('Arpeggio voice')).toHaveValue('pluck')
+  await expect(rhythm).toHaveValue('strict')
+  const url = '/?seed=77&harmony=full&arp=independent&voice=pluck'
+  await page.goto(url)
+  await expect(rhythm).toHaveValue('current')
+  await rhythm.selectOption('strict')
+  await behaviour.selectOption('response')
+  await expect(rhythm).toHaveCount(0)
+  await behaviour.selectOption('independent')
+  await expect(rhythm).toHaveValue('strict')
+  for (const choice of ['current', 'strict', 'weighted']) {
+    await page.goto(url + '&arpRhythm=' + choice)
+    await expect(rhythm).toHaveValue(choice)
+    await button('Start').click()
+    await expect(rhythm).toBeDisabled()
+    await expect.poll(async () => {
+      const arp = (await view())?.arpeggio
+      return arp?.mode === 'independent' && arp.rhythm
+    }).toBe(choice)
+    const opening = (await view())!.realised.Arpeggio!
+    const steps = opening.events.map(e => e.tick / STEP + 1)
+    expect(steps[0]).toBe(choice === 'current' ? 2 : 3)
+    const rack = page.getByRole('img', { name: 'Arpeggio on steps ' + steps.join(', '), exact: true })
+    await expect(rack).toBeVisible()
+    await page.getByLabel('Hide musical cues').check()
+    await expect(rack).toHaveCount(0)
+    await button('Restart').click()
+    await expect.poll(async () => (await view())?.realised.Arpeggio).toEqual(opening)
+    await button('Stop').click()
+    await expect(rhythm).toBeEnabled()
+  }
+})

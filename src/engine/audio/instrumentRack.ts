@@ -50,13 +50,18 @@ function voice(own: Own, part: Part, bus: Gain, tempo: number, reference: boolea
         if (event.kind === 'note') bass.triggerAttackRelease(frequency(event.midi), seconds(event.duration, tempo), time, event.velocity)
       }
     }
+    case 'pluck':
     case 'chords': {
+      const pluck = part.instrument === 'pluck'
       const chords = own(new PolySynth(Synth, {
-        oscillator: { type: 'triangle' },
-        envelope: { attack: .025, decay: .17, sustain: .29, release: .34 },
+        oscillator: pluck ? { type: 'custom', partials: [1, .075, -.12, .025, .04] } : { type: 'triangle' },
+        envelope: pluck ? { attack: .008, decay: .13, sustain: .05, release: .1 }
+          : { attack: .025, decay: .17, sustain: .29, release: .34 },
       }))
-      chords.maxPolyphony = 6
-      chords.connect(own(new Filter(1450, 'lowpass')).connect(send(.085)))
+      const melodic = part.id === 'Arpeggio'
+      chords.maxPolyphony = melodic ? 4 : 6
+      const level = pluck ? .115 : .085
+      chords.connect(own(new Filter(pluck ? 2200 : 1450, 'lowpass')).connect(send(level * (melodic ? amplitude(-6) : 1))))
       return (event, time) => {
         if (event.kind === 'note') chords.triggerAttackRelease(frequency(event.midi), seconds(event.duration, tempo), time, event.velocity)
       }
@@ -69,14 +74,17 @@ function instance(own: Own, part: Part, sum: Gain, settings: Settings) {
   const gate = own(new Gain(Number(audible(settings.mix, id)))).connect(sum)
   const duck = instrument === 'bass' ? own(new Gain(1)).connect(gate) : undefined
   const trim = own(new Gain(amplitude(settings.mix.channels[id]?.trim ?? 0))).connect(duck ?? gate)
+  const echo = id === 'Arpeggio' ? 'arpeggioEchoes' : 'echoes'
   let wet: Gain | undefined
-  if (instrument === 'chords') {
-    wet = own(new Gain(settings.mix.echoes ? .24 : 0)).connect(gate)
+  if (instrument === 'chords' || instrument === 'pluck') {
+    wet = own(new Gain(settings.mix[echo] ? .24 : 0)).connect(gate)
     const delay = own(new FeedbackDelay({ delayTime: seconds(.75 * BEAT, settings.tempo), feedback: .26, wet: 1 }))
     trim.connect(delay)
     delay.connect(own(new Filter(1150, 'lowpass')).connect(wet))
   }
-  const play = voice(own, part, trim, settings.tempo, settings.preset.id === 'reference')
+  const quieter = id === 'Arpeggio' && settings.preset.arpeggio?.mode === 'independent'
+  const input = quieter ? own(new Gain(amplitude(-3))).connect(trim) : trim
+  const play = voice(own, part, input, settings.tempo, settings.preset.id === 'reference')
   return {
     play,
     dip(time: number) {
@@ -86,7 +94,7 @@ function instance(own: Own, part: Part, sum: Gain, settings: Settings) {
     update(mix: Mix, time: number, ducking: boolean) {
       gate.gain.linearRampTo(Number(audible(mix, id)), .015, time)
       trim.gain.linearRampTo(amplitude(mix.channels[id]?.trim ?? 0), .03, time)
-      wet?.gain.linearRampTo(mix.echoes ? .24 : 0, .03, time)
+      wet?.gain.linearRampTo(mix[echo] ? .24 : 0, .03, time)
       if (!ducking) duck?.gain.linearRampTo(1, .015, time)
     },
   }

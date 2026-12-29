@@ -1,3 +1,5 @@
+import { initialIndependent } from '../engine/patterns/independentArpeggio'
+import { initialArpeggio } from '../engine/patterns/arpeggio'
 import { chordPattern, initialChords } from '../engine/patterns/chords'
 import { bassPattern, defaults, initialDrum, type GrooveOptions } from '../engine/patterns/percussion'
 import { harmony } from '../engine/core/harmony'
@@ -58,12 +60,15 @@ export const presets = [deepGroove, reference]
 
 export function generatedPreset(seed: number, options: GrooveOptions = { ...defaults, drums: 'fixed' }) {
   const initial = initialBass(seed)
-  const chords = options.harmony === 'chords' && options.drums !== 'fixed' ? initialChords(seed, options.voicing) : undefined
+  const chords = options.harmony !== 'authored' && options.drums !== 'fixed' ? initialChords(seed, options.voicing) : undefined
+  const arpeggio = chords && options.harmony === 'full'
+    ? options.arp === 'independent' ? initialIndependent(seed) : initialArpeggio(seed)
+    : undefined
   const percussion = options.drums === 'fixed' ? undefined : {
     seed, options, hat: initialDrum(seed, 'Hat', options), backbeat: initialDrum(seed, 'Backbeat', options),
   }
   return {
-    ...deepGroove, id: 'generated', name: 'Generative Groove', initial, percussion, chords,
+    ...deepGroove, id: 'generated', name: 'Generative Groove', initial, percussion, chords, arpeggio,
     parts: deepGroove.parts.map(p => {
       let pattern: Pattern | undefined
       if (p.instrument === 'bass') pattern = bassPattern(initial, options)
@@ -74,6 +79,8 @@ export function generatedPreset(seed: number, options: GrooveOptions = { ...defa
         pattern = { length: 8 * BAR, events: p.pattern.events.filter(e => e.tick < 8 * BAR) }
       }
       return pattern ? { ...p, pattern, sourceLength: pattern.length } : p
-    }),
+    }).concat(arpeggio ? [{ id: 'Arpeggio', role: arpeggio.mode === 'response' ? 'Melodic response' : 'Melodic motif',
+      instrument: options.voice === 'pluck' ? 'pluck' : 'chords',
+      pattern: { length: (arpeggio.mode === 'response' ? 8 : 2) * BAR, events: [] } }] : []),
   }
 }

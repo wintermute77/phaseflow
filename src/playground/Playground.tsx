@@ -1,3 +1,5 @@
+import { independentVersion, rhythmVersion } from '../engine/patterns/independentArpeggio'
+import { arpeggioVersion } from '../engine/patterns/arpeggio'
 import { useEffect, useRef, useState } from 'react'
 import { BAR, STEP, position } from '../engine/core/musicalTime'
 import { defaults, type GrooveOptions } from '../engine/patterns/percussion'
@@ -18,11 +20,17 @@ const cycles = (v: string | null) => v === 'matched' || v === 'extended' ? v : d
 const fills = (v: string | null) => v === 'isolated' || v === 'paired' ? v : defaults.fills
 const phrasing = (v: string | null) => v === 'subtle' || v === 'pronounced' ? v : defaults.phrasing
 const voicing = (v: string | null) => v === 'triads' || v === 'mixed' ? v : 'sevenths'
+const arpRhythm = (v: string | null) => v === 'strict' || v === 'weighted' ? v : defaults.arpRhythm
+const behaviour = (v: string | null) => v === 'independent' ? v : defaults.arp
+const voice = (v: string | null) => v === 'pluck' ? v : defaults.voice
 const shapes = { triad: 'Triad', seventh: 'Seventh', legacy7: 'Seventh reference' }
+const material = (v: string | null) => v === 'chords' || v === 'full' ? v : 'authored'
 function optionsFrom(params: URLSearchParams): GrooveOptions {
   return { drums: drums(params.get('drums')), cycles: cycles(params.get('cycles')), fills: fills(params.get('fills')),
-    voicing: params.get('harmony') === 'chords' ? voicing(params.get('voicing')) : defaults.voicing,
-    harmony: params.get('harmony') === 'chords' ? 'chords' : 'authored',
+    voicing: params.has('voicing') || params.get('harmony') === 'chords' ? voicing(params.get('voicing')) : defaults.voicing,
+    arpRhythm: arpRhythm(params.get('arpRhythm')),
+    arp: behaviour(params.get('arp')), voice: voice(params.get('voice')),
+    harmony: material(params.get('harmony')),
     phrasing: phrasing(params.get('phrasing')) }
 }
 
@@ -95,7 +103,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
         </div>
         <span role="status" className={'status ' + status}>{status}</span>
       </header>
-      <p className="milestone">M2c.1 / Harmonic colour</p>
+      <p className="milestone">M2c.2 / Melodic response</p>
       <h1>Developer playground</h1>
       <section aria-label="Transport">
         <div className="transport">
@@ -147,6 +155,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
           </button>
           <span>{harmony.name} · {version}{state.preset.percussion && ' + drums-v1'}{state.options.phrasing !== 'subtle' && ' + ' + phraseVersion}
             {state.preset.chords && ' + ' + harmonyVersion + ' + ' + chordVersion + ' + ' + voicingVersion}
+            {state.preset.arpeggio && ' + ' + (state.preset.arpeggio.mode === 'independent' ? independentVersion + ' + ' + rhythmVersion : arpeggioVersion)}
             {!hidden && ' · Phrase ' + (Math.floor((bar - 1) / 16) + 1)}</span>
           {invalid && <span role="alert">Enter a whole number from 0 to 4294967295.</span>}
         </div>}
@@ -176,9 +185,10 @@ export function Playground({ prepare }: { prepare: Prepare }) {
           </label>
           <label>Harmonic material
             <select disabled={busy || state.options.drums === 'fixed'} value={state.options.harmony}
-              onChange={e => configure({ harmony: e.target.value === 'chords' ? 'chords' : 'authored' })}>
+              onChange={e => configure({ harmony: material(e.target.value) })}>
               <option value="authored">Authored · M2b.1</option>
               <option value="chords">Generated chords</option>
+              <option value="full">Chords + arpeggio</option>
             </select>
           </label>
           <label>Chord voicing
@@ -189,6 +199,28 @@ export function Playground({ prepare }: { prepare: Prepare }) {
               <option value="mixed">Mixed</option>
             </select>
           </label>
+          {state.preset.arpeggio && <>
+            <label>Arpeggio behaviour
+              <select disabled={busy} value={state.options.arp} onChange={e => configure({ arp: behaviour(e.target.value) })}>
+                <option value="response">Response</option>
+                <option value="independent">Independent</option>
+              </select>
+            </label>
+            {state.options.arp === 'independent' && <label>Arpeggio rhythm
+              <select disabled={busy} value={state.options.arpRhythm}
+                onChange={e => configure({ arpRhythm: arpRhythm(e.target.value) })}>
+                <option value="current">Current</option>
+                <option value="strict">Strict</option>
+                <option value="weighted">Weighted</option>
+              </select>
+            </label>}
+            <label>Arpeggio voice
+              <select disabled={busy} value={state.options.voice} onChange={e => configure({ voice: voice(e.target.value) })}>
+                <option value="chord">Chord</option>
+                <option value="pluck">Warm pluck</option>
+              </select>
+            </label>
+          </>}
           <label>Fills
             <select disabled={busy || state.options.drums === 'fixed' || state.options.phrasing !== 'subtle'} value={state.options.fills}
               onChange={e => configure({ fills: fills(e.target.value) })}>
@@ -221,6 +253,18 @@ export function Playground({ prepare }: { prepare: Prepare }) {
       {generated && !hidden && <details>
         <summary>Composition decisions</summary>
         <p>Changes are labelled by the bar where they take effect. Drift counts edited sixteenth positions against the original hook.</p>
+        {composition?.arpeggio && <p>Arpeggio · {composition.arpeggio.idea.contour} ·
+          {composition.arpeggio.mode === 'response'
+            ? <> {composition.arpeggio.idea.gaps.length + 1} notes · Response bars {composition.arpeggio.idea.spans.map(i => (i*2+1) + '–' + (i*2+2)).join(', ')}</>
+            : <> {composition.arpeggio.rhythm} · {composition.realised.Arpeggio?.events.length} of {composition.arpeggio.idea.steps.length} notes
+              {' · Steps '}{composition.realised.Arpeggio?.events.map(e => 1 + e.tick / STEP).join(', ')}
+              {composition.arpeggio.ornament === 'pickup' && ' · Temporary pickup'}
+              {composition.arpeggio.ornament === 'fallback' && ' · No room for pickup'}
+              {composition.arpeggio.outcome !== 'Played' && ' · ' + composition.tracks.Arpeggio?.decision.reason}</>}
+          {' · '}{composition.arpeggio.outcome} · {composition.arpeggio.reason}
+          {composition.arpeggio.mode === 'response' && composition.arpeggio.stab !== undefined && ' · Stab on step ' + (1 + (composition.arpeggio.stab - composition.start) / STEP)}
+          {' · '}{composition.realised.Arpeggio?.events.map(e => e.kind === 'note' && pitch(e.midi)).join(' ')}
+        </p>}
         {composition?.harmony && <p>{composition.harmony.chord} · {composition.harmony.treatment} · Held ideas follow the progression.
           {composition.harmony.omitted && ' Leave space by omitting the final reply.'}
           {composition.harmony.fallbacks > 0 && ' Fallback voicings · ' + composition.harmony.fallbacks}</p>}

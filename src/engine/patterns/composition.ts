@@ -1,3 +1,7 @@
+import {
+  evolveIndependent, independentPattern, realiseIndependent, rhythmicIdea, type Independent, type Ornament,
+} from './independentArpeggio'
+import { evolveArpeggio, motifPattern, respond, type Arpeggio, type Reply } from './arpeggio'
 import { adaptBass, harmonyAt } from '../core/harmony'
 import { chordLabel, chordPattern, evolveChords, type Chords } from './chords'
 import { BAR, STEP } from '../core/musicalTime'
@@ -7,17 +11,18 @@ import { bassPattern, defaults, evolveDrum, type Drum, type GrooveOptions, type 
 import { gestureStart, planPhrase, realise, type PhraseDecision, type PhrasePlan } from './phrasing'
 
 export type GeneratedPreset = Preset & {
+  arpeggio?: Arpeggio | Independent
   chords?: Chords
   initial?: Bass
   percussion?: { seed: number; options: GrooveOptions; hat: Drum; backbeat: Drum }
 }
-export type GeneratedPart = Voice | 'Chords'
+export type GeneratedPart = Voice | 'Chords' | 'Arpeggio'
 export function generatedPart(id: string): GeneratedPart | undefined {
-  return id === 'Bass' || id === 'Hat' || id === 'Backbeat' || id === 'Chords' ? id : undefined
+  return id === 'Bass' || id === 'Hat' || id === 'Backbeat' || id === 'Chords' || id === 'Arpeggio' ? id : undefined
 }
 type Command = Readonly<{ action: Action; tick: number; part: GeneratedPart }>
 type Decision = Readonly<{
-  part: GeneratedPart; tick: number; revision: number; change: Bass['change'] | Chords['change']; reason: string
+  part: GeneratedPart; tick: number; revision: number; change: Bass['change'] | Chords['change'] | Arpeggio['change']; reason: string
   actions: readonly Action[]; changedSteps: readonly number[]; drift: number
 }>
 type Track = Readonly<{
@@ -25,7 +30,10 @@ type Track = Readonly<{
 }>
 type Block = {
   start: number
+  arpeggio?: Arpeggio | Independent
   chords?: Chords
+  ornament?: Ornament
+  reply?: Reply
   voicing?: ReturnType<typeof chordPattern>
   bass: Bass
   hat?: Drum
@@ -116,7 +124,7 @@ export class Composition {
       const track = tracks[id]
       return !track || start % track.pattern.length === 0
     }
-    const record = (part: GeneratedPart, state: Bass | Drum | Chords, pattern: Pattern, source: Pattern) => {
+    const record = (part: GeneratedPart, state: Bass | Drum | Chords | Arpeggio | Independent, pattern: Pattern, source: Pattern) => {
       const old = tracks[part]
       const reason = state.change === 'Voicing' && 'preference' in state && state.preference.treatment !== 'sevenths'
         ? state.preference.treatment === 'triads' ? 'Colour change suppressed' : 'Reconsider reply colours'
@@ -159,6 +167,28 @@ export class Composition {
       if (voicing) realised.Chords = voicing.pattern
       realised.Bass = adaptBass(realised.Bass ?? tracks.Bass.pattern, start)
     }
+    let arpeggio = previous?.arpeggio ?? this.preset.arpeggio
+    let ornament: Ornament | undefined
+    let reply: Reply | undefined
+    const ending = this.plan.find(g => g.strong && g.end === start + blockLength)
+    if (arpeggio?.mode === 'independent') {
+      if (previous) arpeggio = evolveIndependent(arpeggio, start, actions('Arpeggio'))
+      if (!drums) throw Error('Independent motif requires generated groove settings')
+      const rhythm = options.arpRhythm
+      record('Arpeggio', arpeggio, independentPattern(rhythmicIdea(arpeggio.idea, rhythm), 0),
+        independentPattern(rhythmicIdea(arpeggio.source, rhythm), 0))
+      const result = realiseIndependent(arpeggio, rhythm, drums.seed, start, !!ending, previous?.ornament)
+      realised.Arpeggio = result.pattern
+      ornament = result.ornament
+    } else if (arpeggio && voicing) {
+      if (due('Arpeggio')) {
+        if (previous) arpeggio = evolveArpeggio(arpeggio, start, actions('Arpeggio'), previous.reply?.lastStart)
+        record('Arpeggio', arpeggio, motifPattern(arpeggio.idea), motifPattern(arpeggio.source))
+      }
+      const deadline = ending && gestureStart(ending, options.phrasing === 'pronounced')
+      reply = respond(arpeggio.idea, start, voicing.pattern, voicing.stabs, deadline, previous?.reply)
+      realised.Arpeggio = reply.pattern
+    }
     while (this.history.length + this.phrases.length > 100) {
       if ((this.phrases[0]?.tick ?? Infinity) < (this.history[0]?.tick ?? Infinity)) this.phrases.shift()
       else this.history.shift()
@@ -176,7 +206,7 @@ export class Composition {
       const track = trackFor(e.part.id)
       return track ? { ...e, revision: track.revision } : e
     })
-    this.cycles.push({ start, bass, hat, backbeat, chords, voicing, events, tracks, realised })
+    this.cycles.push({ start, bass, hat, backbeat, chords, voicing, arpeggio, ornament, reply, events, tracks, realised })
     this.pending = this.pending.filter(c => c.tick > start)
   }
 
@@ -194,7 +224,19 @@ export class Composition {
     if (!current?.tracks.Bass) return undefined
     const tracks = current.tracks
     const boundaries = Object.fromEntries(Object.entries(tracks).map(([id, track]) => [id, this.boundary(track.pattern)]))
+    const motif = current.arpeggio
+    const count = current.realised.Arpeggio?.events.length ?? 0
     return {
+      arpeggio: motif?.mode === 'independent' ? {
+        mode: motif.mode, idea: motif.idea, rhythm: this.preset.percussion?.options.arpRhythm,
+        ornament: current.ornament,
+        outcome: count < motif.idea.steps.length - motif.omit ? 'Phrase ending' : motif.omit ? 'Thinned' : 'Played',
+        reason: count < motif.idea.steps.length - motif.omit ? 'Clear the final beat'
+          : motif.omit ? 'Leave space in this repetition' : motif.reason,
+      } : motif && current.reply && {
+        mode: motif.mode, idea: motif.idea, outcome: current.reply.outcome, reason: current.reply.reason,
+        stab: current.reply.stab,
+      },
       harmony: current.voicing && current.chords && {
         treatment: current.chords.preference.treatment,
         stabs: current.voicing.stabs.filter(s => s.tick >= current.start && s.tick < current.start + blockLength),
