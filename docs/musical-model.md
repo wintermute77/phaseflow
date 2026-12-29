@@ -126,6 +126,10 @@ The prevailing tonal or modal framework: key/tonal centre, scale, chord progress
 
 The harmony engine owns the authoritative harmonic context. Patterns are generated or adapted with respect to that context. A scene can propose a harmonic destination, but a proposed destination does not silently replace the currently valid context.
 
+In M2c.1 a held pitched idea retains its rhythm and pitch relationships or voicing preferences. Its realised pitches follow the current chord. An underlying mutation, a temporary Phrase gesture and a change of harmony are separate reasons for the sounding Events to change.
+
+**M3 listening question.** Does a sparse arrangement benefit from self-contained chord voicings? Compare with passages where sustained harmony or an active bass supplies missing tones. Defer any automatic adjustment of voicing complexity until Part participation varies.
+
 Compatibility must account for what is actually sounding, including overlapping parts and sustained tails, not just nominal key labels. The choice of harmonic representation, validation and modulation algorithms remains open.
 
 ### Scene

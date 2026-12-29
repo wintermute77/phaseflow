@@ -1,3 +1,4 @@
+import type { VoicingTreatment } from './chords'
 import type { Phrasing } from './phrasing'
 import { BAR, STEP } from '../core/musicalTime'
 import type { Event, Pattern } from '../core/pattern'
@@ -10,9 +11,11 @@ export type GrooveOptions = Readonly<{
   drums: 'fixed' | 'weighted' | 'euclidean'
   cycles: 'matched' | 'independent' | 'extended'
   fills: 'independent' | 'isolated' | 'paired'
+  voicing: VoicingTreatment
+  harmony: 'authored' | 'chords'
   phrasing: Phrasing
 }>
-export const defaults: GrooveOptions = { drums: 'weighted', cycles: 'independent', fills: 'independent', phrasing: 'moderate' }
+export const defaults: GrooveOptions = { drums: 'weighted', cycles: 'independent', fills: 'independent', phrasing: 'moderate', harmony: 'authored', voicing: 'mixed' }
 export type Drum = Readonly<{
   id: DrumId
   source: Pattern

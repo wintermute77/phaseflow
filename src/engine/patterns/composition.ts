@@ -1,17 +1,23 @@
+import { adaptBass, harmonyAt } from '../core/harmony'
+import { chordLabel, chordPattern, evolveChords, type Chords } from './chords'
 import { BAR, STEP } from '../core/musicalTime'
 import { occurrences, type Occurrence, type Pattern, type Preset } from '../core/pattern'
 import { evolve, type Action, type Bass } from './bass'
 import { bassPattern, defaults, evolveDrum, type Drum, type GrooveOptions, type Voice } from './percussion'
-
 import { gestureStart, planPhrase, realise, type PhraseDecision, type PhrasePlan } from './phrasing'
 
 export type GeneratedPreset = Preset & {
+  chords?: Chords
   initial?: Bass
   percussion?: { seed: number; options: GrooveOptions; hat: Drum; backbeat: Drum }
 }
-type Command = Readonly<{ action: Action; tick: number; part: Voice }>
+export type GeneratedPart = Voice | 'Chords'
+export function generatedPart(id: string): GeneratedPart | undefined {
+  return id === 'Bass' || id === 'Hat' || id === 'Backbeat' || id === 'Chords' ? id : undefined
+}
+type Command = Readonly<{ action: Action; tick: number; part: GeneratedPart }>
 type Decision = Readonly<{
-  part: Voice; tick: number; revision: number; change: Bass['change']; reason: string
+  part: GeneratedPart; tick: number; revision: number; change: Bass['change'] | Chords['change']; reason: string
   actions: readonly Action[]; changedSteps: readonly number[]; drift: number
 }>
 type Track = Readonly<{
@@ -19,12 +25,14 @@ type Track = Readonly<{
 }>
 type Block = {
   start: number
+  chords?: Chords
+  voicing?: ReturnType<typeof chordPattern>
   bass: Bass
   hat?: Drum
   backbeat?: Drum
-  realised: Partial<Record<Voice, Pattern>>
+  realised: Partial<Record<GeneratedPart, Pattern>>
   events: readonly Occurrence[]
-  tracks: Partial<Record<Voice, Track>>
+  tracks: Partial<Record<GeneratedPart, Track>>
 }
 
 function edited(a: Pattern, b: Pattern) {
@@ -52,7 +60,7 @@ export class Composition {
     return Math.ceil(this.through / pattern.length) * pattern.length
   }
 
-  command(action: Action, part: Voice = 'Bass') {
+  command(action: Action, part: GeneratedPart = 'Bass') {
     const track = this.cycles.at(-1)?.tracks[part]
     if (!track || this.pending.length >= 16 ||
       (action === 'Vary' && this.pending.some(c => c.part === part && c.action === action))) return
@@ -103,16 +111,19 @@ export class Composition {
     const drums = this.preset.percussion
     const options = drums?.options ?? { ...defaults, drums: 'fixed' as const }
     const tracks = { ...previous?.tracks }
-    const actions = (id: Voice) => this.pending.filter(c => c.part === id && c.tick === start).map(c => c.action)
-    function due(id: Voice) {
+    const actions = (id: GeneratedPart) => this.pending.filter(c => c.part === id && c.tick === start).map(c => c.action)
+    function due(id: GeneratedPart) {
       const track = tracks[id]
       return !track || start % track.pattern.length === 0
     }
-    const record = (part: Voice, state: Bass | Drum, pattern: Pattern, source: Pattern) => {
+    const record = (part: GeneratedPart, state: Bass | Drum | Chords, pattern: Pattern, source: Pattern) => {
       const old = tracks[part]
+      const reason = state.change === 'Voicing' && 'preference' in state && state.preference.treatment !== 'sevenths'
+        ? state.preference.treatment === 'triads' ? 'Colour change suppressed' : 'Reconsider reply colours'
+        : state.reason
       const decision: Decision = {
         part, tick: start, actions: actions(part), revision: state.revision, change: state.change,
-        reason: state.reason, changedSteps: old ? edited(old.pattern, pattern) : [], drift: edited(source, pattern).length,
+        reason, changedSteps: old ? edited(old.pattern, pattern) : [], drift: edited(source, pattern).length,
       }
       tracks[part] = { pattern, held: state.held, revision: state.revision, changed: state.changed, decision }
       this.history = [...this.history, decision]
@@ -133,11 +144,29 @@ export class Composition {
     const hat = drums && advance(drums.hat, previous?.hat)
     const backbeat = drums && advance(drums.backbeat, previous?.backbeat)
     const realised = this.phraseEdits(start, tracks)
+    let chords = previous?.chords ?? this.preset.chords
+    let voicing = previous?.voicing
+    if (chords && tracks.Bass) {
+      if (due('Chords')) {
+        const commands = actions('Chords')
+        if (previous) chords = evolveChords(chords, start, commands)
+        // Compare ideas in the same reference harmony so a chord change never counts as drift.
+        record('Chords', chords, chordPattern(chords.idea, 0).pattern, chordPattern(chords.source, 0).pattern)
+        const space = !chords.held && !commands.includes('Vary') &&
+          this.plan.some(g => g.end === start + 4 * BAR && g.kind === 'Create space')
+        voicing = chordPattern(chords.idea, start, voicing?.last, space, chords.preference)
+      }
+      if (voicing) realised.Chords = voicing.pattern
+      realised.Bass = adaptBass(realised.Bass ?? tracks.Bass.pattern, start)
+    }
     while (this.history.length + this.phrases.length > 100) {
       if ((this.phrases[0]?.tick ?? Infinity) < (this.history[0]?.tick ?? Infinity)) this.phrases.shift()
       else this.history.shift()
     }
-    const trackFor = (id: string) => id === 'Bass' || id === 'Hat' || id === 'Backbeat' ? tracks[id] : undefined
+    const trackFor = (id: string) => {
+      const part = generatedPart(id)
+      return part && tracks[part]
+    }
     const parts = this.preset.parts.map(p => {
       const track = trackFor(p.id)
       return track ? { ...p, pattern: realised[track.decision.part] ?? track.pattern } : p
@@ -147,7 +176,7 @@ export class Composition {
       const track = trackFor(e.part.id)
       return track ? { ...e, revision: track.revision } : e
     })
-    this.cycles.push({ start, bass, hat, backbeat, events, tracks, realised })
+    this.cycles.push({ start, bass, hat, backbeat, chords, voicing, events, tracks, realised })
     this.pending = this.pending.filter(c => c.tick > start)
   }
 
@@ -166,6 +195,12 @@ export class Composition {
     const tracks = current.tracks
     const boundaries = Object.fromEntries(Object.entries(tracks).map(([id, track]) => [id, this.boundary(track.pattern)]))
     return {
+      harmony: current.voicing && current.chords && {
+        treatment: current.chords.preference.treatment,
+        stabs: current.voicing.stabs.filter(s => s.tick >= current.start && s.tick < current.start + blockLength),
+        chord: chordLabel(harmonyAt(current.start), current.chords.preference.treatment), anchor: harmonyAt(current.start).bass,
+        omitted: current.voicing.omitted, fallbacks: current.voicing.fallbacks,
+      },
       start: current.start, tracks, realised: current.realised, phrases: [...this.phrases], boundaries, pending: [...this.pending],
       history: this.history.filter(d => d.tick <= tick),
       upcoming: this.history.filter(d => d.tick > tick),

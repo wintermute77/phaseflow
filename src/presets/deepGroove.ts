@@ -1,3 +1,4 @@
+import { chordPattern, initialChords } from '../engine/patterns/chords'
 import { bassPattern, defaults, initialDrum, type GrooveOptions } from '../engine/patterns/percussion'
 import { harmony } from '../engine/core/harmony'
 import { initialBass } from '../engine/patterns/bass'
@@ -57,17 +58,19 @@ export const presets = [deepGroove, reference]
 
 export function generatedPreset(seed: number, options: GrooveOptions = { ...defaults, drums: 'fixed' }) {
   const initial = initialBass(seed)
+  const chords = options.harmony === 'chords' && options.drums !== 'fixed' ? initialChords(seed, options.voicing) : undefined
   const percussion = options.drums === 'fixed' ? undefined : {
     seed, options, hat: initialDrum(seed, 'Hat', options), backbeat: initialDrum(seed, 'Backbeat', options),
   }
   return {
-    ...deepGroove, id: 'generated', name: 'Generative Groove', initial, percussion,
+    ...deepGroove, id: 'generated', name: 'Generative Groove', initial, percussion, chords,
     parts: deepGroove.parts.map(p => {
       let pattern: Pattern | undefined
       if (p.instrument === 'bass') pattern = bassPattern(initial, options)
       if (p.instrument === 'hat') pattern = percussion?.hat.pattern
       if (p.instrument === 'backbeat') pattern = percussion?.backbeat.pattern
-      if (p.instrument === 'chords' && percussion && options.cycles === 'extended') {
+      if (p.instrument === 'chords' && chords) pattern = chordPattern(chords.idea, 0, undefined, false, chords.preference).pattern
+      else if (p.instrument === 'chords' && percussion && options.cycles === 'extended') {
         pattern = { length: 8 * BAR, events: p.pattern.events.filter(e => e.tick < 8 * BAR) }
       }
       return pattern ? { ...p, pattern, sourceLength: pattern.length } : p

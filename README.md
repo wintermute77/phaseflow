@@ -70,7 +70,7 @@ Open the local Vite URL in Chrome at a comfortable system volume. Press **Start*
 
 For future listening comparisons, follow the [listening checklist](docs/experiments/m1b-groove.md#listening-sign-off). The [M1a results](docs/experiments/m1a-playback-reliability.md) cover the percussion reference only.
 
-### Audition generated bass and percussion
+### Audition generated bass, percussion and chords
 
 Choose **Generative Groove** while stopped. Try seeds **124**, **77** and **6**, or append `?seed=77` to the local URL. A direct visit without a seed keeps Deep Groove as the fixed reference. **New seed** draws a fresh unsigned 32-bit number. **Restart** repeats the opening and clears live composition commands while preserving the tempo and mix.
 
@@ -79,6 +79,10 @@ Generated playback uses successive windows. **Hold** freezes automatic changes, 
 **Percussion** defaults to weighted ghost hats and a generated backbeat. Select **Fixed · M2a** for the accepted bass-only experiment or **Euclidean** for more even secondary hat placement. **Pattern lengths** compares matched, independent and extended cycles. **Fills** compares independent, isolated and paired endings in Subtle mode. Change these settings while stopped. Hold and Vary are independent per generated Part.
 
 **Phrasing** defaults to Moderate for generated drums. Compare `?seed=77&phrasing=subtle` (original M2b), `?seed=77&phrasing=moderate` and `?seed=77&phrasing=pronounced`. Stop before changing modes. Moderate and Pronounced use the same musical intentions at different strengths over independent fills. **Hide musical cues** removes timing and Pattern hints while listening. Lilac marks temporary Phrase edits. Held Parts skip new gestures and any prepared gesture still resolves on time. See the [five-minute comparison](docs/experiments/m2b1-musical-phrasing.md).
+
+**Harmonic material** compares the approved authored groove with a repeating eight-bar A minor progression. Try `?seed=77&harmony=authored` and `?seed=77&harmony=chords&voicing=mixed`. Generated chords and bass follow the current harmony even while held. The chord rhythm evolves on four-bar boundaries. See the [M2c.1 listening comparison](docs/experiments/m2c-harmonic-colour.md).
+
+**Chord voicing** is available while stopped with Generated chords. Selecting generated harmony from the playground uses the approved Mixed treatment, with complete triads and occasional seventh replies. Generated stabs exclude ninths. Existing `harmony=chords` links without a voicing retain Sevenths. Add `&voicing=triads`, `&voicing=sevenths` or `&voicing=mixed` to compare the upper chord pitches while preserving the bass performance.
 
 For a quick comparison, try `?seed=77&fills=isolated` and then `?seed=77&fills=paired`. Listen to the end of bar six. See the [M2b listening guide](docs/experiments/m2b-generative-percussion.md).
 

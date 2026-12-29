@@ -1,8 +1,8 @@
 import type { Action } from '../patterns/bass'
-import type { CompositionView, GeneratedPreset } from '../patterns/composition'
+import type { CompositionView, GeneratedPart, GeneratedPreset } from '../patterns/composition'
 import { deepGroove, generatedPreset, presets } from '../../presets/deepGroove'
 import { defaultMix, type Mix, type Channel } from './mix'
-import { defaults, type GrooveOptions, type Voice } from '../patterns/percussion'
+import { defaults, type GrooveOptions } from '../patterns/percussion'
 import type { Mode, Scheduler } from '../transport/scheduler'
 
 type Status = 'idle' | 'preparing' | 'playing' | 'stopping' | 'error'
@@ -20,7 +20,7 @@ export type Reading = ReturnType<Scheduler['snapshot']> & {
 }
 export interface Session {
   start(settings: Settings, fail: (error: unknown) => void): void
-  command(action: Action, part?: Voice): void
+  command(action: Action, part?: GeneratedPart): void
   setMix(mix: Mix): void
   setVolume(db: number): void
   read(): Reading
@@ -98,7 +98,7 @@ export class PlaybackController {
     this.setSeed(this.settings.seed)
   }
 
-  command(action: Action, part: Voice = 'Bass') {
+  command(action: Action, part: GeneratedPart = 'Bass') {
     if (!this.playing || !this.settings.preset.initial) return
     this.session?.command(action, part)
     this.update()
