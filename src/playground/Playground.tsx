@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { BAR, position } from '../engine/core/musicalTime'
+import { defaults, type GrooveOptions } from '../engine/patterns/percussion'
+import { harmony } from '../engine/core/harmony'
+import { phraseVersion } from '../engine/patterns/phrasing'
+import { version } from '../engine/patterns/bass'
 import { Rack } from './Rack'
 import { PlaybackController, type Prepare } from '../engine/playback/playbackController'
 import { stopOnHotReload } from './hotReload'
@@ -8,12 +12,31 @@ import { presets } from '../presets/deepGroove'
 const ms = (n?: number | null) => n == null ? '—' : n.toFixed(1) + ' ms'
 const db = (n = 0) => n > 0 ? (20 * Math.log10(n)).toFixed(1) + ' dBFS' : '−∞ dBFS'
 
+const drums = (v: string | null) => v === 'fixed' || v === 'euclidean' ? v : defaults.drums
+const cycles = (v: string | null) => v === 'matched' || v === 'extended' ? v : defaults.cycles
+const fills = (v: string | null) => v === 'isolated' || v === 'paired' ? v : defaults.fills
+const phrasing = (v: string | null) => v === 'subtle' || v === 'pronounced' ? v : defaults.phrasing
+function optionsFrom(params: URLSearchParams): GrooveOptions {
+  return { drums: drums(params.get('drums')), cycles: cycles(params.get('cycles')), fills: fills(params.get('fills')),
+    phrasing: phrasing(params.get('phrasing')) }
+}
+
 export function Playground({ prepare }: { prepare: Prepare }) {
+  const [hidden, setHidden] = useState(false)
+  const [draft, setDraft] = useState('124')
   const controller = useRef<PlaybackController | null>(null)
   const [state, setState] = useState(() => new PlaybackController(prepare).snapshot())
   useEffect(() => {
     const player = new PlaybackController(prepare)
     controller.current = player
+    const params = new URLSearchParams(window.location.search)
+    const seed = params.get('seed')
+    if (seed && /^\d+$/.test(seed) && Number(seed) <= 0xffffffff) {
+      player.selectPreset('generated')
+      player.configureGroove(optionsFrom(params))
+      player.setSeed(Number(seed))
+      setDraft(String(Number(seed)))
+    }
     const detachHotReload = import.meta.hot && stopOnHotReload(player)
     const sync = () => setState(player.snapshot())
     player.subscribe(sync)
@@ -32,6 +55,14 @@ export function Playground({ prepare }: { prepare: Prepare }) {
   }, [prepare])
 
   const { status, reading: r, tempo, mode, volume } = state
+  const configure = (patch: Partial<GrooveOptions>) => controller.current?.configureGroove({ ...state.options, ...patch })
+  const generated = !!state.preset.initial
+  const invalid = generated && (!/^\d+$/.test(draft) || Number(draft) > 0xffffffff)
+  const composition = r?.composition
+  const changeSeed = (text: string) => {
+    setDraft(text)
+    if (/^\d+$/.test(text)) controller.current?.setSeed(Number(text))
+  }
   const busy = status !== 'idle' && status !== 'error'
   const playing = status === 'playing'
   const { bar, beat, step } = position(r?.tick ?? 0)
@@ -59,22 +90,27 @@ export function Playground({ prepare }: { prepare: Prepare }) {
         </div>
         <span role="status" className={'status ' + status}>{status}</span>
       </header>
-      <p className="milestone">M1b / Instrument rack and groove</p>
+      <p className="milestone">M2b.1 / Musical phrasing</p>
       <h1>Developer playground</h1>
       <section aria-label="Transport">
         <div className="transport">
-          <button className="start" disabled={busy} onClick={() => void controller.current?.start()}>
+          <button className="start" disabled={busy || invalid} onClick={() => void controller.current?.start()}>
             {status === 'error' ? 'Retry' : 'Start'}
           </button>
           <button disabled={status === 'idle' || status === 'stopping'} onClick={() => void controller.current?.stop()}>
             {status === 'error' ? 'Reset' : 'Stop'}
           </button>
-          <div className="position">Bar <b>{String(bar).padStart(3,'0')}</b> Beat <b>{beat}</b></div>
+          {generated && <button disabled={!playing} onClick={() => void controller.current?.restart()}>Restart</button>}
+          {!hidden && <div className="position">Bar <b>{String(bar).padStart(3,'0')}</b> Beat <b>{beat}</b></div>}
         </div>
         {state.message && <p role="alert">{state.message}</p>}
         <div className="controls">
           <label>Preset
-            <select value={state.preset.id} disabled={busy} onChange={e => controller.current?.selectPreset(e.target.value)}>
+            <select value={state.preset.id} disabled={busy} onChange={e => {
+              setDraft(String(state.seed))
+              controller.current?.selectPreset(e.target.value)
+            }}>
+              <option value="generated">Generative Groove</option>
               {presets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
@@ -85,7 +121,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
             </select>
           </label>
           <label>Scheduling
-            <select disabled={busy} value={mode}
+            <select disabled={busy || generated} value={mode}
               onChange={e => controller.current?.configure(tempo, e.target.value === 'windows' ? 'windows' : 'recurring')}>
               <option value="recurring">Recurring registrations</option>
               <option value="windows">Successive windows</option>
@@ -96,14 +132,77 @@ export function Playground({ prepare }: { prepare: Prepare }) {
               onChange={e => controller.current?.setVolume(e.target.valueAsNumber)} />
           </label>
         </div>
+        {generated && <div className="seed">
+          <label>Seed
+            <input disabled={busy} inputMode="numeric" value={draft} aria-invalid={invalid}
+              onChange={e => changeSeed(e.target.value)} />
+          </label>
+          <button disabled={busy} onClick={() => changeSeed(String(crypto.getRandomValues(new Uint32Array(1))[0]))}>
+            New seed
+          </button>
+          <span>{harmony.name} · {version}{state.preset.percussion && ' + drums-v1'}{state.options.phrasing !== 'subtle' && ' + ' + phraseVersion}
+            {!hidden && ' · Phrase ' + (Math.floor((bar - 1) / 16) + 1)}</span>
+          {invalid && <span role="alert">Enter a whole number from 0 to 4294967295.</span>}
+        </div>}
+        {generated && <div className="variants">
+          <label>Percussion
+            <select disabled={busy} value={state.options.drums} onChange={e => configure({ drums: drums(e.target.value) })}>
+              <option value="fixed">Fixed · M2a</option>
+              <option value="weighted">Weighted</option>
+              <option value="euclidean">Euclidean</option>
+            </select>
+          </label>
+          <label>Pattern lengths
+            <select disabled={busy || state.options.drums === 'fixed'} value={state.options.cycles}
+              onChange={e => configure({ cycles: cycles(e.target.value) })}>
+              <option value="matched">Matched · 2 bars</option>
+              <option value="independent">Independent · 2 / 4 bars</option>
+              <option value="extended">Extended · 2 / 4 / 8 bars</option>
+            </select>
+          </label>
+          <label>Phrasing
+            <select disabled={busy || state.options.drums === 'fixed'} value={state.options.phrasing}
+              onChange={e => configure({ phrasing: phrasing(e.target.value), fills: 'independent' })}>
+              <option value="subtle">Subtle · M2b</option>
+              <option value="moderate">Moderate</option>
+              <option value="pronounced">Pronounced</option>
+            </select>
+          </label>
+          <label>Fills
+            <select disabled={busy || state.options.drums === 'fixed' || state.options.phrasing !== 'subtle'} value={state.options.fills}
+              onChange={e => configure({ fills: fills(e.target.value) })}>
+              <option value="independent">Independent</option>
+              <option value="isolated">Isolated</option>
+              <option value="paired">Paired with bass</option>
+            </select>
+          </label>
+        </div>}
       </section>
       <section aria-label="Instrument rack">
-        <Rack preset={state.preset} mix={state.mix} bar={bar} step={playing ? step : -1}
+        <label className="hideCues"><input type="checkbox" checked={hidden}
+          onChange={e => setHidden(e.target.checked)} />Hide musical cues</label>
+        <Rack hidden={hidden} composition={composition} seed={state.seed} preset={state.preset} mix={state.mix} bar={bar} step={playing ? step : -1}
           player={() => controller.current} />
         <div className="signal">
           Output <meter aria-label="Output level" value={r?.level ?? 0} max={1} /> {db(r?.level)}
         </div>
       </section>
+      {generated && !hidden && <details>
+        <summary>Composition decisions</summary>
+        <p>Changes are labelled by the bar where they take effect. Drift counts edited sixteenth positions against the original hook.</p>
+        <ol>{composition?.phrases.slice().reverse().map(d => <li key={d.end}>
+          Ending bar {d.end / BAR} · {d.strong && 'Strong · '}{d.kind} · {d.parts.join(' + ')}
+          {Object.entries(d.edits).map(([part, steps]) => <span key={part}> · {part} steps {steps.map(s => s + 1).join(', ')}</span>)}
+          {d.skipped.length > 0 && ' · Command override ' + d.skipped.join(', ')}
+          {d.fallback.length > 0 && ' · Validation fallback ' + d.fallback.join(', ')}
+          {Object.keys(d.edits).length > 0 && ((r?.tick ?? 0) < d.tick ? ' · Prepared' :
+            (r?.tick ?? 0) < d.end ? ' · Sounding' : ' · Resolved at bar ' + (d.end / BAR + 1))}
+        </li>)}</ol>
+        <ol>{composition?.history.slice().reverse().map(d => <li key={d.tick + d.part}>
+          Bar {1 + d.tick / BAR} · {d.part} r{d.revision} · {d.actions.length ? d.actions.join(' → ') + ' · ' : ''}
+          {d.change} · {d.reason} · Drift {d.drift}
+        </li>)}</ol>
+      </details>}
       <details>
         <summary>Diagnostics {r && !busy && '· Previous run'}</summary>
         <dl>{Object.entries(metrics).map(([key, value]) =>

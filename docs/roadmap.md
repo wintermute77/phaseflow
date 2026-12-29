@@ -93,13 +93,20 @@ No autonomous scene director, advanced harmony, product UI or complex pattern-ge
 
 **Exit criteria:** at least five minutes of coherent generated music with recognisable recurring ideas and meaningful variations. The same algorithm version, seed, effective configuration and ordered inputs at the same effective musical positions reproduce the same decisions. Listening feedback identifies where keeping material unchanged or varying it served the groove.
 
+### M2 listening checkpoints
+
+- **M2a — Generative bass.** [Seeded two-bar hooks](experiments/m2a-generative-bass.md) over the accepted accompaniment. Listen for identifiable anchors and evolving responses. Hold and Vary use [effective musical positions](decisions/0004-seeded-pattern-evolution.md). Ben accepted the bass baseline. Reassess the perceptibility of combined mutations at M2c.
+- **M2b — Generative percussion.** The [M2b comparison](experiments/m2b-generative-percussion.md) covers generated hats and backbeat variation with independent, isolated and coincident fills. Ben slightly preferred Weighted. Local changes alone gave too little sense of movement. Use conventional 1-, 2-, 4-, 8- and occasionally 16-bar Patterns with independent mutation rates. Preserve local phase across Phrase boundaries. Reserve odd lengths for separate optional experiments.
+- **M2b.1 — Musical phrasing.** Ben [approved Moderate phrasing](experiments/m2b1-musical-phrasing.md#listening-sign-off) for its clear punctuation and sense of musical structure. Keep it as the default for M2c. Pronounced felt too busy for focus listening.
+- **M2c — Harmonic colour and integration.** Develop chord voicings and sparse echoed arpeggiation. Verify at least five minutes of integrated generation, including background playback, build load and human listening.
+
 ## M3 — Autonomous arrangement
 
 **Question:** Can Phaseflow develop musical ideas over time like an electronic music producer?
 
 - Introduce explicit section intent and phrase-aware arrangement decisions.
 - Model part-instance participation and lifecycle; distinguish temporary absence from retirement.
-- Add controlled introductions, fades, modulation, percussion fills, breakdowns, builds and returns.
+- Add controlled introductions, fades, modulation, arrangement-directed percussion fills, breakdowns, builds and returns.
 - Use a rolling plan with a scheduler-reported commitment boundary. Test revisions against already scheduled events and sounding voices.
 - Overlap two Part Instances sharing an Instrument definition and verify that fading, muting or retiring one leaves the other unaffected.
 - Establish constraints for rhythmic anchors, low-frequency occupancy, density and automation ownership.

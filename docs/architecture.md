@@ -214,6 +214,10 @@ For the first generative milestones, a synchronous coordinator invoking small, t
 
 A proposed decision cycle is to observe the current state, establish direction and applicable harmonic constraints, plan arrangement changes, generate or adapt content, validate the resulting plan, and commit only eligible upcoming events. A harmony change remains a proposal until arrangement can realise it safely. The final order and representation should follow the needs of M2–M4.
 
+M2a implements a [seeded bass source](decisions/0004-seeded-pattern-evolution.md) alongside the fixed reference presets. A two-bar bass cycle is the first listening experiment. The fixed accompaniment continues in absolute musical time. Pattern length, scheduling lookahead and Phrase length are separate. Conventional musical lengths are 1, 2, 4, 8 and occasionally 16 bars. M2b extends this to generated hats and backbeats with independent or simultaneous fills. The current two-bar inspection window can show part of a longer Pattern. Its boundary does not automatically trigger a mutation.
+
+M2b.1 adds a short-lived [Phrase plan](decisions/0004-seeded-pattern-evolution.md) inside Composition. It describes opportunities for local punctuation. Prepared Events and the rack share the realised material, while the underlying generators advance independently. The playback commitment boundary is unchanged.
+
 From M2 pass seeded randomness explicitly and exclude wall-clock time, ambient randomness and unstable iteration order from composition. Separate three requirements:
 
 - **Reproducibility.** Given the same algorithm version, initial seed, effective configuration and ordered inputs at their effective musical positions, reproduce the same musical decisions. Preserve order at equal positions. Include any external outcomes that influence composition. Audio samples may differ across browsers.

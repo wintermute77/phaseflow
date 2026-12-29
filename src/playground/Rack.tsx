@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
 import { BAR, STEP } from '../engine/core/musicalTime'
 import { occurrences, type Preset } from '../engine/core/pattern'
+import type { CompositionView } from '../engine/patterns/composition'
 import { audible, type Mix } from '../engine/playback/mix'
 import type { PlaybackController } from '../engine/playback/playbackController'
 
@@ -9,6 +9,9 @@ const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 const pitch = (midi: number) => names[midi % 12] + String(Math.floor(midi / 12) - 1)
 
 type Props = {
+  hidden: boolean
+  composition?: CompositionView
+  seed: number
   preset: Preset
   mix: Mix
   bar: number
@@ -16,22 +19,26 @@ type Props = {
   player: () => PlaybackController | null
 }
 
-export function Rack({ preset, mix, bar, step, player }: Props) {
+export function Rack({ hidden, preset, mix, bar, step, player, composition, seed }: Props) {
   const bars = preset.length / BAR
   const current = (bar - 1) % bars
   const first = current - current % 2
-  const hits = useMemo(() => occurrences(preset.parts, first * BAR, (first + 2) * BAR), [preset, first])
+  const offset = (bar - 1 - (bar - 1) % 2) * BAR
+  const phrases = composition?.phrases.filter(d => d.end > (bar - 1 - current) * BAR && d.end <= (bar - 1 - current + bars) * BAR)
+  const decision = phrases?.find(d => d.end === offset + 2 * BAR)
   return (
     <>
-      <h2>Instrument rack <span>Phrase · bar {current + 1} of {bars}</span></h2>
-      <div className="phrase" aria-label="Phrase progress">
+      <h2>Instrument rack {!hidden && <span>Phrase · bar {current + 1} of {bars}</span>}</h2>
+      {!hidden && <div className="phrase" aria-label="Phrase progress">
         {Array.from({ length: bars }, (_, i) =>
-          <span key={i} aria-current={current === i ? 'step' : undefined}
+          <span key={i} title={phrases?.find(d => (d.end / BAR - 1) % bars === i && Object.keys(d.edits).length)?.kind}
+            aria-current={current === i ? 'step' : undefined}
             className={i >= first && i < first + 2 ? 'preview' : ''}>{i + 1}</span>)}
-      </div>
+      </div>}
       <div className="rackHeader">
-        <span>Bars {first + 1}–{first + 2} · 4/4</span>
-        {preset.id === 'deep' && <>
+        {!hidden && <span>Bars {first + 1}–{first + 2} · 4/4
+          {decision && Object.keys(decision.edits).length > 0 && ' · ' + decision.kind}</span>}
+        {preset.id !== 'reference' && <>
           <label><input type="checkbox" checked={mix.ducking}
             onChange={e => player()?.setEffect('ducking', e.target.checked)} />Bass ducking</label>
           <label><input type="checkbox" checked={mix.echoes}
@@ -44,22 +51,28 @@ export function Rack({ preset, mix, bar, step, player }: Props) {
         const channel = mix.channels[id]
         if (!channel) return null
         const length = (part.sourceLength ?? part.pattern.length) / BAR
-        const events = hits.filter(h => h.part === part)
-        const offset = first * BAR
+        const voice = id === 'Bass' || id === 'Hat' || id === 'Backbeat' ? id : undefined
+        const track = voice && composition?.tracks[voice]
+        const pattern = voice && composition?.realised[voice] || track?.pattern || part.pattern
+        const events = occurrences([{ ...part, pattern }], offset, offset + 2 * BAR)
+        const pending = composition?.pending.filter(c => c.part === id) ?? []
+        const next = composition?.upcoming.find(d => d.part === id)
+        const age = bar - 1 - (track?.changed ?? 0) / BAR
         return (
           <div key={id} className="track" data-audible={audible(mix, id)}>
             <div className="identity">
               <strong>{id}</strong> <span>{part.role}</span>
               <small>{part.instrument} · {length} {length === 1 ? 'bar' : 'bars'}</small>
             </div>
-            <div className="sequence">
+            {!hidden && <div className="sequence">
               <div className="steps" role="img" aria-label={id + ' on steps ' +
                 events.map(h => (h.tick - offset) / STEP + 1).join(', ')}>
                 {steps.map(i => {
                   const tick = offset + i * STEP
                   const hit = events.find(h => h.tick === tick)
                   const sustained = events.some(h => h.kind === 'note' && h.tick < tick && tick < h.tick + h.duration)
-                  return <i key={i} className={i === step ? 'cursor' : ''}
+                  return <i key={i} data-gesture={voice && decision?.edits[voice]?.includes((tick % pattern.length) / STEP)}
+                    data-changed={track?.decision.changedSteps.includes((offset / STEP + i) % (length * BAR / STEP))} className={i === step ? 'cursor' : ''}
                     style={hit || sustained ? { backgroundColor: 'rgb(161 243 207 / ' + (hit?.velocity ?? .23) + ')' } : undefined} />
                 })}
               </div>
@@ -70,7 +83,7 @@ export function Rack({ preset, mix, bar, step, player }: Props) {
                     n.kind === 'note' && pitch(n.midi) + '×' + n.duration / STEP).join(' ')}</span>
                 })}
               </div>}
-            </div>
+            </div>}
             <div className="audition">
               <button aria-label={'Mute ' + id} aria-pressed={channel.mute}
                 onClick={() => player()?.setChannel(id, { mute: !channel.mute })}>M</button>
@@ -80,10 +93,28 @@ export function Rack({ preset, mix, bar, step, player }: Props) {
                 onChange={e => player()?.setChannel(id, { trim: e.target.valueAsNumber })} />
               <span>{channel.trim} dB</span>
             </div>
+            {!hidden && voice && track && composition && <div className="evolution">
+              <button aria-label={(track.held ? 'Release ' : 'Hold ') + id} aria-pressed={track.held}
+                disabled={pending.some(c => c.action !== 'Vary') ||
+                  next?.actions.some(a => a !== 'Vary')}
+                onClick={() => player()?.command(track.held ? 'Release' : 'Hold', voice)}>
+                {track.held ? 'Release' : 'Hold'}
+              </button>
+              <button aria-label={'Vary ' + id} disabled={pending.some(c => c.action === 'Vary')}
+                onClick={() => player()?.command('Vary', voice)}>Vary</button>
+              <span>{id} #{seed} · r{track.revision} · Cycle {Math.ceil(bar / length)}
+                {' · '}Bar {(bar - 1) % length + 1}/{length}</span>
+              <span>{track.decision.reason} · {age} {age === 1 ? 'bar' : 'bars'} since change</span>
+                <small>{next && 'Bar ' + (next.tick / BAR + 1) + ' · ' + next.change +
+                  (next.actions.length ? ' (' + next.actions.join(', ') + ')' : '') + '   /   '}
+                  {pending.length ? pending.map(c => c.action).join(' + ') : 'Next command'} · bar {(composition.boundaries[id] ?? 0) / BAR + 1}
+                </small>
+            </div>}
           </div>
         )
       })}
-      <p className="legend">M mute · S solo · Notes show step, pitch × duration in sixteenths.</p>
+      {!hidden && <p className="legend">M mute · S solo · Notes show step, pitch × duration in sixteenths.
+        {preset.id === 'generated' && ' Amber marks Pattern edits. Lilac marks temporary Phrase edits.'}</p>}
     </>
   )
 }

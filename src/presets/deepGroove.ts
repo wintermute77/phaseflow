@@ -1,3 +1,6 @@
+import { bassPattern, defaults, initialDrum, type GrooveOptions } from '../engine/patterns/percussion'
+import { harmony } from '../engine/core/harmony'
+import { initialBass } from '../engine/patterns/bass'
 import { BAR, STEP } from '../engine/core/musicalTime'
 import { definePreset, type Event, type Pattern } from '../engine/core/pattern'
 import { reference } from './percussionGroove'
@@ -5,7 +8,7 @@ import { reference } from './percussionGroove'
 const hit = (step: number, velocity: number): Event => ({ kind: 'hit', tick: step * STEP, velocity })
 const note = (step: number, midi: number, steps: number, velocity: number): Event =>
   ({ kind: 'note', tick: step * STEP, midi, duration: steps * STEP, velocity })
-const chord = (step: number, pitches: number[], velocity: number) =>
+const chord = (step: number, pitches: readonly number[], velocity: number) =>
   pitches.map(midi => note(step, midi, 2, velocity))
 
 // Lay out short patterns once. A variation replaces just its own cycle.
@@ -26,8 +29,8 @@ const bassOpening = [
 ]
 const bass = [...bassOpening, note(26, 33, 2, .8), note(29, 36, 1, .61), note(31, 40, 1, .47)]
 const colour = [
-  ...chord(6, [60, 64, 71], .68), ...chord(29, [59, 62, 67], .5),
-  ...chord(42, [60, 64, 69], .61),
+  ...chord(6, harmony.voicings[0], .68), ...chord(29, harmony.voicings[1], .5),
+  ...chord(42, harmony.voicings[2], .61),
 ]
 
 export const deepGroove = definePreset({
@@ -46,8 +49,28 @@ export const deepGroove = definePreset({
         7: [...bassOpening, note(26, 33, 2, .8), note(29, 36, 1, .61), note(31, 43, 1, .48)],
       }) },
     { id: 'Chords', role: 'Harmonic colour', instrument: 'chords', sourceLength: 4 * BAR,
-      pattern: cycles(4, colour, { 9: [...colour.slice(0, 6), ...chord(45, [60, 67, 71], .58)] }) },
+      pattern: cycles(4, colour, { 9: [...colour.slice(0, 6), ...chord(45, harmony.voicings[3], .58)] }) },
   ],
 })
 
 export const presets = [deepGroove, reference]
+
+export function generatedPreset(seed: number, options: GrooveOptions = { ...defaults, drums: 'fixed' }) {
+  const initial = initialBass(seed)
+  const percussion = options.drums === 'fixed' ? undefined : {
+    seed, options, hat: initialDrum(seed, 'Hat', options), backbeat: initialDrum(seed, 'Backbeat', options),
+  }
+  return {
+    ...deepGroove, id: 'generated', name: 'Generative Groove', initial, percussion,
+    parts: deepGroove.parts.map(p => {
+      let pattern: Pattern | undefined
+      if (p.instrument === 'bass') pattern = bassPattern(initial, options)
+      if (p.instrument === 'hat') pattern = percussion?.hat.pattern
+      if (p.instrument === 'backbeat') pattern = percussion?.backbeat.pattern
+      if (p.instrument === 'chords' && percussion && options.cycles === 'extended') {
+        pattern = { length: 8 * BAR, events: p.pattern.events.filter(e => e.tick < 8 * BAR) }
+      }
+      return pattern ? { ...p, pattern, sourceLength: pattern.length } : p
+    }),
+  }
+}

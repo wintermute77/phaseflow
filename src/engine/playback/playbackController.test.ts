@@ -8,7 +8,7 @@ function fake() {
   const scheduler = new Scheduler(clock, reference, vi.fn())
   return {
     start: vi.fn<Session['start']>(),
-    setVolume: vi.fn(), setMix: vi.fn(),
+    command: vi.fn(), setVolume: vi.fn(), setMix: vi.fn(),
     read: () => ({
       ...scheduler.snapshot(), context: 'running', sampleRate: 48000, lookAhead: .1, tick: 0, level: 0,
     }),
@@ -158,4 +158,29 @@ test('mix changes are live, survive restart and reset on a stopped preset change
     mix: { channels: { Hat: { mute: false } } },
   })
   expect(player.snapshot().mix.channels.Bass).toBeUndefined()
+})
+
+test('seed, mode, mix and command ownership across a generated restart', async () => {
+  const audio = fake()
+  const player = new PlaybackController(async () => audio)
+  player.selectPreset('generated')
+  player.configure(120, 'recurring')
+  player.setSeed(0)
+  player.setSeed(-1)
+  player.command('Hold')
+  expect(audio.command).not.toHaveBeenCalled()
+  await player.start()
+  player.setSeed(99)
+  player.command('Hold')
+  player.setChannel('Bass', { mute: true })
+  await player.restart()
+  expect(player.snapshot()).toMatchObject({
+    mode: 'windows', seed: 0, tempo: 120, mix: { channels: { Bass: { mute: true } } },
+  })
+  expect(audio.command.mock.calls).toEqual([['Hold', 'Bass']])
+  expect(audio.start.mock.calls[0]?.[0].preset.initial).toEqual(audio.start.mock.calls[1]?.[0].preset.initial)
+  await player.stop()
+  player.selectPreset('deep')
+  player.configure(124, 'recurring')
+  expect(player.snapshot().mode).toBe('recurring')
 })
