@@ -41,7 +41,7 @@ beforeEach(() => {
   graph.failAt = -1
 })
 
-const settings: Settings = { preset: deepGroove, mix: defaultMix(deepGroove), tempo: 120, volume: -24, mode: 'recurring' }
+const settings: Settings = { seed: 124, preset: deepGroove, mix: defaultMix(deepGroove), tempo: 120, volume: -24, mode: 'recurring' }
 
 test('separate instances of the same Instrument have independent voices, trim and gates', async () => {
   const kick = deepGroove.parts.find(p => p.instrument === 'kick')!

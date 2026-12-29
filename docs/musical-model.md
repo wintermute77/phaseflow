@@ -34,6 +34,8 @@ No single hierarchy of tracks, scenes or sections should force every musical ele
 
 Steps subdivide beats and beats form bars. Phrases and sections provide structural opportunities for change. A phrase is not a pattern; a phrase is a span of musical time, whereas a pattern is content that can repeat within or across that span.
 
+**M2b.1 experiment.** Local variation changes an individual Pattern. Phrase development gives several Parts a shared opportunity to answer, reinforce an ending or create space before resuming their own cycles. Intentional persistence can carry through an entire Phrase. A simultaneous fill can be appropriate. Arrangement in M3 will direct development across Phrases through Section intent and Part participation. The current four-bar opportunities and 16-bar reference are listening parameters.
+
 **Proposed:** use phrase/bar boundaries where appropriate for changes, with exceptions for fills, continuous automation and other intentional within-phrase events. Phrase lengths, grid resolution, microtiming, swing and position representation are open implementation details.
 
 ## 3. Musical content

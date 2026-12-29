@@ -1,4 +1,5 @@
 import { getContext, getTransport, start } from 'tone'
+import { Composition } from '../patterns/composition'
 import { BAR, BEAT } from '../core/musicalTime'
 import { createRenderer } from '../audio/instrumentRack'
 import type { Session } from '../playback/playbackController'
@@ -39,6 +40,7 @@ export async function prepareTone(): Promise<Session> {
   let running = false
   let level = 0
   let report: (error: unknown) => void
+  let composition: Composition | undefined
   let scheduler: Scheduler | undefined
   const position = () => running ? Math.max(0, Math.floor(clock.ticksAt(clock.now()))) : 0
   function sample() {
@@ -57,8 +59,9 @@ export async function prepareTone(): Promise<Session> {
   return {
     start(settings, fail) {
       report = fail
+      if (settings.preset.initial) composition = new Composition(settings.preset, settings.preset.initial)
       scheduler = new Scheduler(clock, settings.preset, (event, time) => renderer?.play(event, time),
-        settings.preset.id === 'deep' ? 36 * BAR : undefined)
+        settings.preset.id === 'deep' ? 36 * BAR : undefined, composition)
       renderer = createRenderer(settings)
       transport.bpm.value = settings.tempo
       running = true
@@ -67,12 +70,14 @@ export async function prepareTone(): Promise<Session> {
       context.on('tick', sample)
       transport.start(context.now() + .05, 0)
     },
+    command(action, part) { composition?.command(action, part) },
     setMix(mix) { renderer?.setMix(mix) },
     setVolume(db) { renderer?.setVolume(db) },
     read() {
       if (!scheduler) throw new Error('Session not initialised')
+      const tick = position()
       return {
-        ...scheduler.snapshot(), tick: position(), context: context.state,
+        ...scheduler.snapshot(), composition: running ? composition?.snapshot(tick) : undefined, tick, context: context.state,
         sampleRate: context.sampleRate, lookAhead: context.lookAhead, level,
       }
     },

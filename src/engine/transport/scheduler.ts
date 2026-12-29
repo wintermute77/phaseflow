@@ -1,3 +1,4 @@
+import type { Composition } from '../patterns/composition'
 import { BAR, BEAT } from '../core/musicalTime'
 import { occurrences, type Occurrence, type Preset } from '../core/pattern'
 import { Diagnostics, TRIAL_END, TRIAL_START } from '../playback/diagnostics'
@@ -32,9 +33,11 @@ export class Scheduler {
     private preset: Preset,
     private play: (event: Occurrence, time: number) => void,
     trialEnd = TRIAL_END,
+    private composition?: Composition,
   ) {
-    this.stats = new Diagnostics(preset.parts)
-    this.trial = new Diagnostics(preset.parts, TRIAL_START, trialEnd)
+    const prepared = composition?.range.bind(composition)
+    this.stats = new Diagnostics(preset.parts, 0, Infinity, prepared)
+    this.trial = new Diagnostics(preset.parts, TRIAL_START, trialEnd, prepared)
   }
 
   private track(id: number, tick = Infinity) {
@@ -45,6 +48,7 @@ export class Scheduler {
 
   start(mode: Mode) {
     if (this.disposed || this.ids.size) return
+    if (this.composition && mode !== 'windows') throw Error('Generated playback requires windows')
     if (mode === 'recurring') {
       for (const event of occurrences(this.preset.parts, 0, this.preset.length)) {
         this.track(this.clock.repeat(event.tick, this.preset.length, time => {
@@ -67,7 +71,9 @@ export class Scheduler {
   }
 
   private fill(end: number) {
-    for (const event of occurrences(this.preset.parts, this.cursor, end)) {
+    this.composition?.prepare(end)
+    const events = this.composition?.range(this.cursor, end) ?? occurrences(this.preset.parts, this.cursor, end)
+    for (const event of events) {
       const id = this.clock.once(event.tick, time => {
         if (this.disposed || !this.ids.delete(id)) return
         this.fire(event, time)
@@ -100,6 +106,7 @@ export class Scheduler {
   advance(tick: number, level: number, mix = 0) {
     this.stats.advance(tick, level, mix)
     this.trial.advance(tick, level, mix)
+    this.composition?.release(tick)
   }
 
   snapshot() {

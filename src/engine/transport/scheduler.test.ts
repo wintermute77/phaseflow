@@ -1,4 +1,5 @@
-import { deepGroove } from '../../presets/deepGroove'
+import { Composition } from '../patterns/composition'
+import { deepGroove, generatedPreset } from '../../presets/deepGroove'
 import { expect, test, vi } from 'vitest'
 import { BAR, STEP } from '../core/musicalTime'
 import { occurrences, type Occurrence } from '../core/pattern'
@@ -103,3 +104,27 @@ for (const mode of ['recurring', 'windows'] as const) {
     expect(clock.jobs.size).toBe(0)
   })
 }
+
+test('window scheduling consumes the same revisions as completed-bar diagnostics', () => {
+  const preset = generatedPreset(197)
+  const score = new Composition(preset, preset.initial)
+  const clock = new FakeClock()
+  const played: Occurrence[] = []
+  const scheduler = new Scheduler(clock, preset, event => played.push(event), undefined, score)
+  expect(() => scheduler.start('recurring')).toThrow()
+  scheduler.start('windows')
+  for (let bar = 0; bar < 256; bar++) {
+    if (bar === 12) score.command('Vary')
+    const tick = bar * BAR
+    const expected = score.range(tick, tick + BAR)
+    clock.bar(tick)
+    expect(played.splice(0)).toEqual(expected)
+    scheduler.advance(tick + BAR, .2)
+  }
+  const snapshot = scheduler.snapshot()
+  expect(snapshot).toMatchObject({ missed: 0, duplicates: 0, late: 0, completedBars: 256, refills: 255 })
+  expect(snapshot.completedUnique).toBe(snapshot.expected)
+  expect(snapshot.maximum).toBeLessThan(60)
+  scheduler.dispose()
+  expect(clock.jobs.size).toBe(0)
+})

@@ -3,7 +3,7 @@ import { occurrences, type Occurrence, type Part } from '../core/pattern'
 
 export const TRIAL_START = 4 * BAR
 export const TRIAL_END = TRIAL_START + 64 * BAR
-const identity = (event: Occurrence) => [event.tick, event.part.id, event.index].join('/')
+const identity = (event: Occurrence) => [event.tick, event.part.id, event.revision ?? 0, event.index].join('/')
 
 // Close bars against the immediate audio clock, never against the lookahead cursor.
 export class Diagnostics {
@@ -17,7 +17,12 @@ export class Diagnostics {
     refills: 0, lateRefills: 0, mixPeak: 0, peak: 0, signalSamples: 0, completedBars: 0,
   }
 
-  constructor(private parts: readonly Part[], private start = 0, private end = Infinity) {
+  constructor(
+    private parts: readonly Part[],
+    private start = 0,
+    private end = Infinity,
+    private prepared?: (start: number, end: number) => readonly Occurrence[],
+  ) {
     this.nextBar = start
   }
 
@@ -56,7 +61,9 @@ export class Diagnostics {
       const keys = this.seen.get(this.nextBar)
       // Exclude lookahead callbacks for bars that have not finished sounding.
       this.counts.completedUnique += keys?.size ?? 0
-      for (const event of occurrences(this.parts, this.nextBar, this.nextBar + BAR)) {
+      const expected = this.prepared?.(this.nextBar, this.nextBar + BAR) ??
+        occurrences(this.parts, this.nextBar, this.nextBar + BAR)
+      for (const event of expected) {
         this.counts.expected++
         if (!keys?.has(identity(event))) this.counts.missed++
       }

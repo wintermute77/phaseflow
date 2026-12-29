@@ -1,15 +1,26 @@
-import { deepGroove, presets } from '../../presets/deepGroove'
+import type { Action } from '../patterns/bass'
+import type { CompositionView, GeneratedPreset } from '../patterns/composition'
+import { deepGroove, generatedPreset, presets } from '../../presets/deepGroove'
 import { defaultMix, type Mix, type Channel } from './mix'
-import type { Preset } from '../core/pattern'
+import { defaults, type GrooveOptions, type Voice } from '../patterns/percussion'
 import type { Mode, Scheduler } from '../transport/scheduler'
 
 type Status = 'idle' | 'preparing' | 'playing' | 'stopping' | 'error'
-export type Settings = { tempo: number; volume: number; mode: Mode; preset: Preset; mix: Mix }
+export type Settings = {
+  tempo: number
+  volume: number
+  mode: Mode
+  preset: GeneratedPreset
+  mix: Mix
+  seed: number
+}
 export type Reading = ReturnType<Scheduler['snapshot']> & {
+  composition?: CompositionView
   tick: number; context: string; sampleRate: number; lookAhead: number; level: number
 }
 export interface Session {
   start(settings: Settings, fail: (error: unknown) => void): void
+  command(action: Action, part?: Voice): void
   setMix(mix: Mix): void
   setVolume(db: number): void
   read(): Reading
@@ -18,9 +29,10 @@ export interface Session {
 export type Prepare = () => Promise<Session>
 
 export class PlaybackController {
+  private options: GrooveOptions = defaults
   private status: Status = 'idle'
   private settings: Settings = {
-    tempo: 124, volume: -12, mode: 'recurring',
+    seed: 124, tempo: 124, volume: -12, mode: 'recurring',
     preset: deepGroove, mix: defaultMix(deepGroove),
   }
   private session?: Session
@@ -48,7 +60,7 @@ export class PlaybackController {
 
   snapshot() {
     return {
-      ...this.settings, ...this.totals, status: this.status, message: this.message,
+      ...this.settings, options: this.options, ...this.totals, status: this.status, message: this.message,
       log: this.log, sessionId: this.totals.starts, reading: this.session?.read() ?? this.previous,
     }
   }
@@ -56,16 +68,46 @@ export class PlaybackController {
   configure(tempo: number, mode: Mode) {
     if (this.disposed || !['idle', 'error'].includes(this.status)) return
     if (!Number.isInteger(tempo) || tempo < 100 || tempo > 150) return
-    this.settings = { ...this.settings, tempo, mode }
+    this.settings = { ...this.settings, tempo, mode: this.settings.preset.initial ? 'windows' : mode }
     this.update()
   }
 
   selectPreset(id: string) {
-    const preset = presets.find(p => p.id === id)
-    if (!preset || preset === this.settings.preset || this.disposed || !['idle', 'error'].includes(this.status)) return
-    this.settings = { ...this.settings, preset, mix: defaultMix(preset) }
+    if (id === this.settings.preset.id || this.disposed || !['idle', 'error'].includes(this.status)) return
+    const preset = id === 'generated' ? generatedPreset(this.settings.seed, this.options) : presets.find(p => p.id === id)
+    if (!preset) return
+    this.settings = { ...this.settings, preset, mix: defaultMix(preset),
+      mode: id === 'generated' ? 'windows' : this.settings.mode }
     this.previous = undefined
     this.update('Selected ' + preset.name)
+  }
+
+  setSeed(seed: number) {
+    if (this.disposed || !['idle', 'error'].includes(this.status) || !this.settings.preset.initial) return
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return
+    this.settings = { ...this.settings, seed, preset: generatedPreset(seed, this.options) }
+    this.previous = undefined
+    this.update()
+  }
+
+  configureGroove(options: GrooveOptions) {
+    if (this.disposed || !['idle', 'error'].includes(this.status) || !this.settings.preset.initial) return
+    this.options = options.drums === 'fixed'
+      ? { ...defaults, drums: 'fixed', phrasing: 'subtle' }
+      : options.fills === 'independent' ? options : { ...options, phrasing: 'subtle' }
+    this.setSeed(this.settings.seed)
+  }
+
+  command(action: Action, part: Voice = 'Bass') {
+    if (!this.playing || !this.settings.preset.initial) return
+    this.session?.command(action, part)
+    this.update()
+  }
+
+  async restart() {
+    if (!this.playing) return
+    await this.stop()
+    if (this.status === 'idle') await this.start()
   }
 
   private apply(mix: Mix) {
