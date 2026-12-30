@@ -1,3 +1,5 @@
+import { study } from '../arrangement/study'
+import { defaults } from '../patterns/percussion'
 import { Composition } from '../patterns/composition'
 import { deepGroove, generatedPreset } from '../../presets/deepGroove'
 import { expect, test, vi } from 'vitest'
@@ -127,4 +129,68 @@ test('window scheduling consumes the same revisions as completed-bar diagnostics
   expect(snapshot.maximum).toBeLessThan(60)
   scheduler.dispose()
   expect(clock.jobs.size).toBe(0)
+})
+
+function studySession() {
+  const preset = generatedPreset(77, { ...defaults, harmony: 'full', arp: 'independent', voice: 'pluck', arpRhythm: 'strict' })
+  const clock = new FakeClock()
+  const play = vi.fn()
+  const automate = vi.fn()
+  const scheduler = new Scheduler(clock, preset, play, undefined, new Composition(preset, preset.initial), { plan: study, automate })
+  scheduler.start('windows')
+  return { scheduler, clock, play, automate }
+}
+
+test('Study commits whole ramps once independently of note timing and reports both horizons', () => {
+  const { scheduler, clock, play, automate } = studySession()
+  for (let bar = 0; bar < 66; bar++) {
+    clock.bar(bar * BAR)
+    scheduler.advance((bar + 1) * BAR, .2)
+    const view = scheduler.snapshot()
+    expect(view.committedThrough).toBe((bar + 2) * BAR)
+    expect(view.preparedThrough).toBe(Math.ceil((bar + 2) / 2) * 2 * BAR)
+    if (bar === 11) expect(view.automation?.committedThrough).toBe(16 * BAR)
+    if (bar === 14) expect(view.automation?.completed).toBe(1)
+    expect(view.arrangement?.plannedThrough).toBe(64 * BAR)
+  }
+  expect(automate.mock.calls).toEqual(study.ramps.map(move => [move, move.tick / 1000]))
+  expect(scheduler.snapshot()).toMatchObject({
+    expected: play.mock.calls.length, completedUnique: play.mock.calls.length, missed: 0, late: 0, duplicates: 0,
+    automation: { registered: 10, delivered: 10, completed: 10, missed: 0, late: 0 },
+  })
+  expect(play.mock.calls.every(([e]) => e.instanceId && !(e.part.id === 'Bass' && e.tick >= 44 * BAR && e.tick < 48 * BAR))).toBe(true)
+  scheduler.dispose()
+})
+
+test('a dropped or late gain callback fails the study instead of playing a contradictory plan', () => {
+  for (const late of [true, false]) {
+    const { scheduler, clock, automate } = studySession()
+    for (let bar = 0; bar < 8; bar++) clock.bar(bar * BAR)
+    clock.current = 8 * BAR + 1
+    const [id, job] = [...clock.jobs].find(([, j]) => !j.period && j.tick === 8 * BAR)!
+    clock.clear(id) // The one-shot job leaves the clock before delivery, even if dropped.
+    if (late) expect(() => job.callback(.001 * 8 * BAR)).toThrow('Missed arrangement')
+    else expect(() => scheduler.advance(clock.current, 0)).toThrow('Missing arrangement')
+    scheduler.dispose()
+    job.callback(0)
+    expect(automate).not.toHaveBeenCalled()
+    expect(clock.jobs.size).toBe(0)
+  }
+})
+
+test.each(study.ramps)('disposing during $instanceId ramp at $tick leaves no registrations', move => {
+  const { clock, scheduler, automate, play } = studySession()
+  for (let bar = 0; bar <= Math.floor(move.tick / BAR); bar++) clock.bar(bar * BAR)
+  scheduler.advance(move.tick + 1, .1)
+  const stale = [...clock.jobs.values()]
+  scheduler.dispose()
+  play.mockClear()
+  automate.mockClear()
+  for (const job of stale) job.callback(0)
+  expect(play).not.toHaveBeenCalled()
+  expect(automate).not.toHaveBeenCalled()
+  expect(scheduler.snapshot().active).toBe(0)
+  const restarted = studySession()
+  expect(restarted.scheduler.snapshot().automation?.registered).toBe(0)
+  restarted.scheduler.dispose()
 })

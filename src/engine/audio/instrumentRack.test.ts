@@ -1,7 +1,9 @@
+import { study } from '../arrangement/study'
+import { defaults } from '../patterns/percussion'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { occurrences } from '../core/pattern'
 import { BAR } from '../core/musicalTime'
-import { deepGroove } from '../../presets/deepGroove'
+import { deepGroove, generatedPreset } from '../../presets/deepGroove'
 import { defaultMix } from '../playback/mix'
 import type { Settings } from '../playback/playbackController'
 import { createRenderer } from './instrumentRack'
@@ -10,7 +12,7 @@ const graph = vi.hoisted(() => {
   const nodes: Node[] = []
   class Node {
     outputs: Node[] = []
-    gain = { linearRampTo: vi.fn(), linearRampToValueAtTime: vi.fn() }
+    gain = { setValueAtTime: vi.fn(), cancelScheduledValues: vi.fn(), linearRampTo: vi.fn(), linearRampToValueAtTime: vi.fn() }
     triggerAttack = vi.fn()
     triggerAttackRelease = vi.fn()
     dispose = vi.fn()
@@ -140,5 +142,31 @@ test.each(['chords', 'pluck'] as const)('Arpeggio with %s owns a second synth, t
   expect(wet(0).gain.linearRampTo).toHaveBeenLastCalledWith(.24, .03, 1)
   expect(wet(1).gain.linearRampTo).toHaveBeenLastCalledWith(0, .03, 1)
   await rack.close()
+  for (const node of graph.nodes) expect(node.dispose).toHaveBeenCalledOnce()
+})
+
+test('arrangement ramps precede echo sends and stay independent of live gates, trim and ducking', async () => {
+  const preset = generatedPreset(124, { ...defaults, harmony: 'full', arp: 'independent', voice: 'pluck', arpRhythm: 'strict' })
+  const mix = defaultMix(preset)
+  const rack = createRenderer({ ...settings, preset, mix, arrangement: study })
+  const fade = study.ramps[2]!
+  rack.automate(fade, 5)
+  const stage = graph.nodes.find(n => n.gain.setValueAtTime.mock.calls.length)!
+  expect(stage.gain.setValueAtTime).toHaveBeenCalledWith(1, 5)
+  expect(stage.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 13)
+  const trim = stage.outputs[0]!
+  expect(trim.outputs[1]).toBeInstanceOf(graph.Delay)
+  const wet = trim.outputs[1]!.outputs[0]!.outputs[0]!
+  expect(wet.outputs[0]).toBe(trim.outputs[0])
+  mix.channels.Arpeggio = { trim: -5, solo: true, mute: true }
+  mix.ducking = false
+  rack.setMix(mix)
+  expect(trim.gain.linearRampTo).toHaveBeenCalledWith(10 ** (-5/20), .03, 1)
+  expect(trim.outputs[0]!.gain.linearRampTo).toHaveBeenCalledWith(0, .015, 1)
+  expect(stage.gain.linearRampTo).not.toHaveBeenCalled()
+  expect(stage.gain.linearRampToValueAtTime).toHaveBeenCalledOnce()
+  expect(stage.gain.cancelScheduledValues).not.toHaveBeenCalled()
+  await rack.close()
+  expect(stage.gain.cancelScheduledValues).toHaveBeenCalledOnce()
   for (const node of graph.nodes) expect(node.dispose).toHaveBeenCalledOnce()
 })

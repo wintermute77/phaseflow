@@ -1,3 +1,4 @@
+import { instanceId, type GainAutomation } from '../arrangement/study'
 import {
   FeedbackDelay, Filter, Gain, Limiter, MembraneSynth, MonoSynth, NoiseSynth, PolySynth,
   Synth, Waveform, immediate,
@@ -82,11 +83,20 @@ function instance(own: Own, part: Part, sum: Gain, settings: Settings) {
     trim.connect(delay)
     delay.connect(own(new Filter(1150, 'lowpass')).connect(wet))
   }
+  // Arrangement affects the dry attack and the delay send. Existing echoes decay through the gate.
+  const fade = settings.arrangement && own(new Gain(settings.arrangement.initial[instanceId(id)])).connect(trim)
+  const inputBus = fade ?? trim
   const quieter = id === 'Arpeggio' && settings.preset.arpeggio?.mode === 'independent'
-  const input = quieter ? own(new Gain(amplitude(-3))).connect(trim) : trim
+  const input = quieter ? own(new Gain(amplitude(-3))).connect(inputBus) : inputBus
   const play = voice(own, part, input, settings.tempo, settings.preset.id === 'reference')
   return {
     play,
+    automate(move: GainAutomation, time: number) {
+      if (!fade) throw Error('Missing arrangement gain')
+      fade.gain.setValueAtTime(move.from, time)
+      fade.gain.linearRampToValueAtTime(move.to, time + seconds(move.duration, settings.tempo))
+    },
+    cancel(time: number) { fade?.gain.cancelScheduledValues(time) },
     dip(time: number) {
       duck?.gain.linearRampTo(amplitude(-5), .006, time)
       duck?.gain.linearRampToValueAtTime(1, time + .156)
@@ -120,16 +130,21 @@ export function createRenderer(settings: Settings) {
     sum.connect(mixMeter)
     sum.connect(own(new Limiter(-2)).connect(master))
     const { parts } = settings.preset
-    const channels = new Map(parts.map(part => [part.id, instance(own, part, sum, settings)]))
+    const channels = new Map(parts.map(part => [instanceId(part.id), instance(own, part, sum, settings)]))
     const bass = parts.filter(p => p.instrument === 'bass')
     let mix = settings.mix
     return {
+      automate(move: GainAutomation, time: number) {
+        const channel = channels.get(move.instanceId)
+        if (!channel) throw Error('Missing automation target')
+        channel.automate(move, time)
+      },
       play(event: Occurrence, time: number) {
         const { id, instrument } = event.part
         if (instrument === 'kick' && mix.ducking && audible(mix, id)) {
-          for (const part of bass) channels.get(part.id)?.dip(time)
+          for (const part of bass) channels.get(instanceId(part.id))?.dip(time)
         }
-        channels.get(id)?.play(event, time)
+        channels.get(event.instanceId ?? instanceId(id))?.play(event, time)
       },
       level: () => peak(meter),
       mixLevel: () => peak(mixMeter),
@@ -149,6 +164,8 @@ export function createRenderer(settings: Settings) {
             gate.gain.linearRampTo(0, .015, immediate())
             await new Promise(resolve => setTimeout(resolve, 25))
           }
+          const now = immediate()
+          for (const channel of channels.values()) channel.cancel(now)
         } finally {
           dispose()
         }

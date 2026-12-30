@@ -20,7 +20,8 @@ export type Preset = Readonly<{
   length: number
   parts: readonly Part[]
 }>
-export type Occurrence = Event & { part: Part; index: number; revision?: number }
+export type PartInstanceId = `${string}:${number}`
+export type Occurrence = Event & { instanceId?: PartInstanceId; part: Part; index: number; revision?: number }
 
 function validate(part: Part) {
   const { length, events } = part.pattern

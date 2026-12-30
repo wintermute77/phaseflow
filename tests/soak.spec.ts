@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { launchNativeChrome } from './nativeVisibility'
 import { monitorOutput } from './outputMonitor'
-import { assets, folder, ignored, read, revision, workload } from './trial'
+import { assets, folder, ignored, observeSession, read, revision, workload } from './trial'
 
 // Only aggregate the disposable browser tree. Do not retain unrelated process data.
 function resources(pid: number) {
@@ -62,6 +62,7 @@ for (const mode of ['recurring', 'windows']) {
       page.on('pageerror', err => errors.push(err.message))
       page.on('crash', () => errors.push('Chrome renderer crashed'))
       await monitorOutput(page)
+      await observeSession(page)
       await page.exposeFunction('reportVisibility', (state: string, at: number) => visibility.push({ state, at }))
       await page.addInitScript(() => {
         const record = () => Reflect.get(window, 'reportVisibility')(document.visibilityState, Date.now())

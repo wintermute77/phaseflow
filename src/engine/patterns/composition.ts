@@ -77,6 +77,8 @@ export class Composition {
     return command
   }
 
+  get preparedThrough() { return this.through }
+
   prepare(end: number) {
     if (!Number.isSafeInteger(end) || end < 0) throw new RangeError('Invalid score horizon')
     while (this.through < end) this.append()

@@ -45,7 +45,16 @@ export function workload(periodMs = 0, limit = Infinity) {
   return { iterations, durations, failures, stop: () => { stopped = true; abort.abort(); return task } }
 }
 
+// Read on demand from the bounded session snapshot even when React suspends hidden-tab refresh.
+export async function observeSession(page: Page) {
+  await page.addInitScript(() => {
+    Reflect.set(window, '__phaseflowObserve', (read?: () => Reading) => Reflect.set(window, '__phaseflowRead', read))
+  })
+}
+
 export async function read(page: Page): Promise<Reading> {
+  const live = await page.evaluate(() => Reflect.get(window, '__phaseflowRead')?.())
+  if (live) return live
   return JSON.parse(await page.getByTestId('reading').textContent() ?? 'null')
 }
 

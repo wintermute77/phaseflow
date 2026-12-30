@@ -116,6 +116,16 @@ No autonomous scene director, advanced harmony, product UI or complex pattern-ge
 
 **Exit criteria:** a convincing autonomously arranged passage with several perceptible but coherent stages. Entries, exits, fills and returns make musical sense, and even a forced transition cannot corrupt scheduling or leave stale instances. A human judges that the arrangement enhances rather than interrupts concentration.
 
+### M3 listening checkpoints
+
+- **M3a — [Controlled participation](experiments/m3a-arrangement-study.md).** Ben [approved the 64-bar study](experiments/m3a-arrangement-study.md#listening-sign-off) on both listening seeds. The exposed chord stabs worked once the progression was familiar.
+- **M3b — Autonomous Section planning.** Seeded choices, rolling revisions, directed fills and forced actions.
+- **M3c — Timbral development.** Explore gradual changes in brightness and effects with explicit automation ownership.
+- **M3d — Sustained harmony and lifecycle.** Try a soft pad, overlapping instances and retirement.
+- **M3e — Integrated arrangement.** Target 15 minutes of autonomous listening with background playback and build load.
+
+Refine M3b–M3e after each listening checkpoint. Scene generation and inheritance remain in M4.
+
 ## M4 — Continuous set generation
 
 **Question:** Can Phaseflow move between musical identities without sounding like separate tracks?
