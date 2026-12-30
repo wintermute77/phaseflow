@@ -82,6 +82,8 @@ No autonomous scene director, advanced harmony, product UI or complex pattern-ge
 
 ## M2 — Generative composition
 
+**Complete — 30 December 2026.** Ben accepted the [M2c.3 integrated passage](experiments/m2c-harmonic-colour.md#m2c3-integrated-acceptance). Local variation gave the groove enough punctuation for the five-minute test. Longer-term development remains the focus of M3 and M4.
+
 **Question:** Can the engine invent and evolve musical material without sounding random or aimless?
 
 - Introduce a deterministic seed and explicit pseudorandom state.
@@ -95,10 +97,10 @@ No autonomous scene director, advanced harmony, product UI or complex pattern-ge
 
 ### M2 listening checkpoints
 
-- **M2a — Generative bass.** [Seeded two-bar hooks](experiments/m2a-generative-bass.md) over the accepted accompaniment. Listen for identifiable anchors and evolving responses. Hold and Vary use [effective musical positions](decisions/0004-seeded-pattern-evolution.md). Ben accepted the bass baseline. Reassess the perceptibility of combined mutations at M2c.
+- **M2a — Generative bass.** [Seeded two-bar hooks](experiments/m2a-generative-bass.md) over the accepted accompaniment. Listen for identifiable anchors and evolving responses. Hold and Vary use [effective musical positions](decisions/0004-seeded-pattern-evolution.md). Ben accepted the bass baseline. M2c assessed the combined mutations in the full groove.
 - **M2b — Generative percussion.** The [M2b comparison](experiments/m2b-generative-percussion.md) covers generated hats and backbeat variation with independent, isolated and coincident fills. Ben slightly preferred Weighted. Local changes alone gave too little sense of movement. Use conventional 1-, 2-, 4-, 8- and occasionally 16-bar Patterns with independent mutation rates. Preserve local phase across Phrase boundaries. Reserve odd lengths for separate optional experiments.
 - **M2b.1 — Musical phrasing.** Ben [approved Moderate phrasing](experiments/m2b1-musical-phrasing.md#listening-sign-off) for its clear punctuation and sense of musical structure. Keep it as the default for M2c. Pronounced felt too busy for focus listening.
-- **M2c — Harmonic colour and integration.** [M2c.1](experiments/m2c-harmonic-colour.md) compares authored material against a short A minor progression with adaptive bass and generated chord voicings. Initial feedback prompted a Triads, Sevenths and Mixed comparison to assess harmonic clarity. Ben selected Mixed for clearer harmony with occasional sevenths and requested removal of ninths. [M2c.2](experiments/m2c-harmonic-colour.md#m2c2-listening-comparison) compares sparse responses to chord stabs with an independent two-bar motif. Ben heard the original response as a chord embellishment. Warm pluck worked for both behaviours in this groove. Ben selected [Strict eighth-note timing](experiments/m2c-harmonic-colour.md#m2c2-rhythm-comparison) for the independent pluck. M2c.3 remains open and verifies at least five minutes of integrated generation, including background playback, build load and human listening.
+- **M2c — Harmonic colour and integration.** [M2c.1](experiments/m2c-harmonic-colour.md) compares authored material against a short A minor progression with adaptive bass and generated chord voicings. Initial feedback prompted a Triads, Sevenths and Mixed comparison to assess harmonic clarity. Ben selected Mixed for clearer harmony with occasional sevenths and requested removal of ninths. [M2c.2](experiments/m2c-harmonic-colour.md#m2c2-listening-comparison) compares sparse responses to chord stabs with an independent two-bar motif. Ben heard the original response as a chord embellishment. Warm pluck worked for both behaviours in this groove. Ben selected [Strict eighth-note timing](experiments/m2c-harmonic-colour.md#m2c2-rhythm-comparison) for the independent pluck. M2c.3 verified 160 bars with background playback and build load. Ben assessed the same seed on a separate listening run.
 
 ## M3 — Autonomous arrangement
 

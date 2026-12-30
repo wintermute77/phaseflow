@@ -1,6 +1,6 @@
 # 0005 — Realise persistent ideas against an absolute harmonic timeline
 
-**Status** — M2c.1 implemented. Mixed approved. M2c.2 Independent with Warm pluck and Strict timing selected for integrated listening.
+**Status** — Accepted for M2 on 30 December 2026. The [integrated passage](../experiments/m2c-harmonic-colour.md#m2c3-integrated-acceptance) used Mixed voicing and Independent with Warm pluck and Strict timing.
 
 ## Context
 

@@ -8,7 +8,11 @@ The music should develop enough to stay interesting over hours without constantl
 
 ## Project status
 
-**M1 complete — Audio foundation.** Deep Groove is a hand-authored, repeating 16-bar Phrase. The original two-bar percussion remains available for comparison. Ben [accepted the revised groove](docs/experiments/m1b-groove.md#listening-sign-off) on 28 December 2026. Both scheduling strategies passed the [M1c desktop soak and listening check](docs/experiments/m1c-playback-reliability.md). M2a introduces [seeded bass generation](docs/experiments/m2a-generative-bass.md), accepted as the reference for [M2b percussion comparisons](docs/experiments/m2b-generative-percussion.md). Ben approved [Moderate phrasing](docs/experiments/m2b1-musical-phrasing.md#listening-sign-off) as the default for generated playback in M2b.1. Live Cloudflare deployment is pending owner verification.
+**M2 complete — Generative composition.** Ben [accepted the integrated groove](docs/experiments/m2c-harmonic-colour.md#m2c3-integrated-acceptance) on 30 December 2026. Generative Groove develops seeded bass, percussion, chords and arpeggio over a repeating progression. [M3](docs/roadmap.md#m3--autonomous-arrangement) will explore how Parts enter, evolve and leave over longer passages.
+
+M2a introduced [seeded bass generation](docs/experiments/m2a-generative-bass.md), accepted as the reference for [M2b percussion comparisons](docs/experiments/m2b-generative-percussion.md). Ben approved [Moderate phrasing](docs/experiments/m2b1-musical-phrasing.md#listening-sign-off) as the default for generated playback in M2b.1.
+
+**M1 complete — Audio foundation.** Deep Groove is a hand-authored, repeating 16-bar Phrase. The original two-bar percussion remains available for comparison. Ben [accepted the revised groove](docs/experiments/m1b-groove.md#listening-sign-off) on 28 December 2026. Both scheduling strategies passed the [M1c desktop soak and listening check](docs/experiments/m1c-playback-reliability.md). Live Cloudflare deployment is pending owner verification.
 
 ## Design documentation
 

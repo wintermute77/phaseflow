@@ -1,5 +1,21 @@
 # M2c — Harmonic colour and integration
 
+## M2c.3 integrated acceptance
+
+**Ben accepted M2 on 30 December 2026.** He heard clean playback and enough musical punctuation to give the groove shape. He expects a half-hour session to feel repetitive while the progression, Instrument palette and Part functions stay fixed. Moderate phrasing provides local contrast. Longer changes in participation and modulation belong to M3, with changes of musical identity in M4.
+
+### Reproduce the passage
+
+Open the [local Chrome preview](http://127.0.0.1:4173/?seed=696873512&harmony=full&voicing=mixed&arp=independent&voice=pluck&arpRhythm=strict) at revision `efc26c7`. Both runs used the same production assets and Chrome 153.0.8010.53. Use seed 696873512, 124 BPM, successive scheduling windows, Weighted percussion, Independent lengths and fills, Moderate phrasing, Mixed voicing, Independent Warm pluck with Strict timing and the default mix (−12 dB, both echoes enabled). Hide musical cues and play without composition commands.
+
+Target 160 bars, about 5 minutes 10 seconds. Switch away from the player after 50 seconds. Run local typechecks and production builds in a temporary copy at 90, 130, 170 and 210 seconds. Return to the player at 255 seconds and keep it visible until the completed-bar counter reaches 160.
+
+### Evidence
+
+- **29 December, instrumented run.** Chrome reported about 205 seconds hidden. All four builds succeeded. All 3,149 expected Events arrived exactly once across 160 completed bars. One additional callback belonged to the next bar under lookahead. No late or at-risk callbacks and no late refills occurred. Minimum lead was 36.59 ms. Sampled mix and output peaks were 0.519 and 0.131. Active scheduling IDs peaked at 44 and fell to zero on stop. The output monitor confirmed silence.
+- **Replay.** The same seed and configuration reproduced the saved composition snapshots and Event counts at 25, 132 and 160 completed bars. Preparing the entire passage and preparing it one bar at a time produced identical Events across all 160 bars.
+- **30 December, listening repeat.** Ben heard the passage on the repeat. All four builds succeeded. The last visible reading confirmed 488 of 488 Events over 25 bars. Chrome continued reporting the player as hidden after the cover tab closed, so the counter stopped refreshing and the final read timed out. The full timing results above come from the first run.
+
 ## M2c.2 rhythm comparison
 
 In Chrome, enable **Hide musical cues**. Keep seed 77, 124 BPM, Weighted percussion, Independent lengths, Moderate phrasing, Mixed voicing, Independent arpeggio, Warm pluck, default mix and both echoes. Listen for 32 bars (about a minute) per pass. Stop before changing **Arpeggio rhythm**. The local preview links select each treatment.
@@ -12,7 +28,7 @@ In Chrome, enable **Hide musical cues**. Keep seed 77, 124 BPM, Weighted percuss
 
 After listening, try the preferred setting with seeds 6 and 124. Briefly turn off **Arpeggio echoes** to hear the underlying rhythm. Check whether the groove remains comfortable and the line stays in the background.
 
-**Listening decision.** Ben selected Strict. The sixteenth-note pickups in Weighted sounded awkward even when connected to a beat. Use Independent with Warm pluck and Strict for the M2c.3 integrated run. Weighted percussion and the dotted-eighth delay remain unchanged. The five-minute run with background playback, build load and human listening is still pending.
+**Listening decision.** Ben selected Strict. The sixteenth-note pickups in Weighted sounded awkward even when connected to a beat. M2c.3 used Independent with Warm pluck and Strict, keeping Weighted percussion and the dotted-eighth delay.
 
 ### Timing details
 
