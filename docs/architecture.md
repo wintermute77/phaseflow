@@ -218,6 +218,10 @@ M2a implements a [seeded bass source](decisions/0004-seeded-pattern-evolution.md
 
 M2b.1 adds a short-lived [Phrase plan](decisions/0004-seeded-pattern-evolution.md) inside Composition. It describes opportunities for local punctuation. Prepared Events and the rack share the realised material, while the underlying generators advance independently. The playback commitment boundary is unchanged.
 
+M2c.1 resolves [harmonic context by absolute tick](decisions/0005-harmonic-realisation.md). Composition retains chord ideas and the preceding voicing. It maps the bass after Phrase edits and passes realised pitches to the existing renderer. The harmonic context has no transport or audio resources.
+
+M2c.2 compares two behaviours for a single Arpeggio Part. Response resolves each two-bar slice of an eight-bar idea against actual stabs and the Phrase window. Independent realises a two-bar motif from the harmonic timeline and Phrase endings alone. Arpeggio can use the chord Instrument or a dedicated pluck. Changing the Instrument leaves composition untouched. Each has a separate synth, filter, trim, delay return and gate. Stopped changes to generated material reconcile mix channels by Part ID.
+
 From M2 pass seeded randomness explicitly and exclude wall-clock time, ambient randomness and unstable iteration order from composition. Separate three requirements:
 
 - **Reproducibility.** Given the same algorithm version, initial seed, effective configuration and ordered inputs at their effective musical positions, reproduce the same musical decisions. Preserve order at equal positions. Include any external outcomes that influence composition. Audio samples may differ across browsers.

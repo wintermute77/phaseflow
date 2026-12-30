@@ -1,12 +1,12 @@
 import { BAR, STEP } from '../engine/core/musicalTime'
 import { occurrences, type Preset } from '../engine/core/pattern'
-import type { CompositionView } from '../engine/patterns/composition'
+import { generatedPart, type CompositionView } from '../engine/patterns/composition'
 import { audible, type Mix } from '../engine/playback/mix'
 import type { PlaybackController } from '../engine/playback/playbackController'
 
 const steps = Array.from({ length: 32 }, (_, i) => i)
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
-const pitch = (midi: number) => names[midi % 12] + String(Math.floor(midi / 12) - 1)
+export const pitch = (midi: number) => names[midi % 12] + String(Math.floor(midi / 12) - 1)
 
 type Props = {
   hidden: boolean
@@ -44,6 +44,8 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
           <label><input type="checkbox" checked={mix.echoes}
             onChange={e => player()?.setEffect('echoes', e.target.checked)} />Chord echoes</label>
         </>}
+        {mix.channels.Arpeggio && <label><input type="checkbox" checked={mix.arpeggioEchoes}
+          onChange={e => player()?.setEffect('arpeggioEchoes', e.target.checked)} />Arpeggio echoes</label>}
         <button onClick={() => player()?.resetMix()}>Reset mix</button>
       </div>
       {preset.parts.map(part => {
@@ -51,7 +53,7 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
         const channel = mix.channels[id]
         if (!channel) return null
         const length = (part.sourceLength ?? part.pattern.length) / BAR
-        const voice = id === 'Bass' || id === 'Hat' || id === 'Backbeat' ? id : undefined
+        const voice = generatedPart(id)
         const track = voice && composition?.tracks[voice]
         const pattern = voice && composition?.realised[voice] || track?.pattern || part.pattern
         const events = occurrences([{ ...part, pattern }], offset, offset + 2 * BAR)
@@ -62,7 +64,7 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
           <div key={id} className="track" data-audible={audible(mix, id)}>
             <div className="identity">
               <strong>{id}</strong> <span>{part.role}</span>
-              <small>{part.instrument} · {length} {length === 1 ? 'bar' : 'bars'}</small>
+              <small>{part.instrument === 'pluck' ? 'Warm pluck' : part.instrument} · {length} {length === 1 ? 'bar' : 'bars'}</small>
             </div>
             {!hidden && <div className="sequence">
               <div className="steps" role="img" aria-label={id + ' on steps ' +
@@ -71,7 +73,7 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
                   const tick = offset + i * STEP
                   const hit = events.find(h => h.tick === tick)
                   const sustained = events.some(h => h.kind === 'note' && h.tick < tick && tick < h.tick + h.duration)
-                  return <i key={i} data-gesture={voice && decision?.edits[voice]?.includes((tick % pattern.length) / STEP)}
+                  return <i key={i} data-gesture={voice && voice !== 'Chords' && voice !== 'Arpeggio' && decision?.edits[voice]?.includes((tick % pattern.length) / STEP)}
                     data-changed={track?.decision.changedSteps.includes((offset / STEP + i) % (length * BAR / STEP))} className={i === step ? 'cursor' : ''}
                     style={hit || sustained ? { backgroundColor: 'rgb(161 243 207 / ' + (hit?.velocity ?? .23) + ')' } : undefined} />
                 })}
@@ -104,6 +106,12 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
                 onClick={() => player()?.command('Vary', voice)}>Vary</button>
               <span>{id} #{seed} · r{track.revision} · Cycle {Math.ceil(bar / length)}
                 {' · '}Bar {(bar - 1) % length + 1}/{length}</span>
+              {composition.harmony && (voice === 'Chords' || voice === 'Bass' || voice === 'Arpeggio') &&
+                <span>{composition.harmony.chord} · bass {pitch(composition.harmony.anchor)}</span>}
+              {voice === 'Arpeggio' && composition.arpeggio && <span>{composition.arpeggio.idea.contour}
+                {' · '}{composition.arpeggio.outcome}
+                {composition.arpeggio.mode === 'independent' && <> · {composition.arpeggio.rhythm}
+                  {composition.arpeggio.ornament === 'pickup' && ' · Pickup'}</>}</span>}
               <span>{track.decision.reason} · {age} {age === 1 ? 'bar' : 'bars'} since change</span>
                 <small>{next && 'Bar ' + (next.tick / BAR + 1) + ' · ' + next.change +
                   (next.actions.length ? ' (' + next.actions.join(', ') + ')' : '') + '   /   '}

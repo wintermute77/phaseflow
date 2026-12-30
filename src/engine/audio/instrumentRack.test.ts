@@ -103,3 +103,42 @@ test('a partial graph failure disposes every node allocated so far', () => {
   expect(graph.nodes).toHaveLength(12)
   for (const node of graph.nodes) expect(node.dispose).toHaveBeenCalledOnce()
 })
+
+test.each(['chords', 'pluck'] as const)('Arpeggio with %s owns a second synth, trim, echo return and gate', async instrument => {
+  const chord = deepGroove.parts.find(p => p.id === 'Chords')!
+  const arp = { ...chord, id: 'Arpeggio', instrument }
+  const preset = { ...deepGroove, parts: [chord, arp] }
+  const mix = defaultMix(preset)
+  const rack = createRenderer({ ...settings, preset, mix })
+  const voices = graph.nodes.filter(n => n instanceof graph.Chords)
+  const delays = graph.nodes.filter(n => n instanceof graph.Delay)
+  expect(voices).toHaveLength(2)
+  expect(delays).toHaveLength(2)
+  const trim = (voice: typeof graph.nodes[number]) => voice.outputs[0]!.outputs[0]!.outputs[0]!
+  const wet = (index: number) => delays[index]!.outputs[0]!.outputs[0]!
+  for (const [i,voice] of voices.entries()) {
+    expect(trim(voice).outputs[1]).toBe(delays[i])
+    expect(trim(voice).outputs[0]).toBe(wet(i).outputs[0])
+  }
+  expect(wet(0).outputs[0]).not.toBe(wet(1).outputs[0])
+  rack.play(occurrences([arp], 0, BAR)[0]!, 3)
+  expect(voices[1]!.triggerAttackRelease).toHaveBeenCalledOnce()
+  expect(voices[0]!.triggerAttackRelease).not.toHaveBeenCalled()
+  mix.channels.Arpeggio!.solo = true
+  mix.channels.Arpeggio!.trim = -3
+  mix.echoes = false
+  rack.setMix(mix)
+  expect(wet(0).gain.linearRampTo).toHaveBeenLastCalledWith(0, .03, 1)
+  expect(wet(1).gain.linearRampTo).toHaveBeenLastCalledWith(.24, .03, 1)
+  expect(wet(0).outputs[0]!.gain.linearRampTo).toHaveBeenLastCalledWith(0, .015, 1)
+  expect(wet(1).outputs[0]!.gain.linearRampTo).toHaveBeenLastCalledWith(1, .015, 1)
+  expect(trim(voices[1]!).gain.linearRampTo).toHaveBeenLastCalledWith(10 ** (-3/20), .03, 1)
+  expect(trim(voices[0]!).gain.linearRampTo).toHaveBeenLastCalledWith(1, .03, 1)
+  mix.arpeggioEchoes = false
+  mix.echoes = true
+  rack.setMix(mix)
+  expect(wet(0).gain.linearRampTo).toHaveBeenLastCalledWith(.24, .03, 1)
+  expect(wet(1).gain.linearRampTo).toHaveBeenLastCalledWith(0, .03, 1)
+  await rack.close()
+  for (const node of graph.nodes) expect(node.dispose).toHaveBeenCalledOnce()
+})

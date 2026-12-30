@@ -1,8 +1,8 @@
 import type { Action } from '../patterns/bass'
-import type { CompositionView, GeneratedPreset } from '../patterns/composition'
+import type { CompositionView, GeneratedPart, GeneratedPreset } from '../patterns/composition'
 import { deepGroove, generatedPreset, presets } from '../../presets/deepGroove'
-import { defaultMix, type Mix, type Channel } from './mix'
-import { defaults, type GrooveOptions, type Voice } from '../patterns/percussion'
+import { defaultMix, reconcileMix, type Mix, type Channel } from './mix'
+import { defaults, type GrooveOptions } from '../patterns/percussion'
 import type { Mode, Scheduler } from '../transport/scheduler'
 
 type Status = 'idle' | 'preparing' | 'playing' | 'stopping' | 'error'
@@ -20,7 +20,7 @@ export type Reading = ReturnType<Scheduler['snapshot']> & {
 }
 export interface Session {
   start(settings: Settings, fail: (error: unknown) => void): void
-  command(action: Action, part?: Voice): void
+  command(action: Action, part?: GeneratedPart): void
   setMix(mix: Mix): void
   setVolume(db: number): void
   read(): Reading
@@ -29,7 +29,10 @@ export interface Session {
 export type Prepare = () => Promise<Session>
 
 export class PlaybackController {
-  private options: GrooveOptions = defaults
+  // The menu starts with the listening choice. Seeded comparison links restore their own settings.
+  private options: GrooveOptions = {
+    ...defaults, harmony: 'full', arp: 'independent', voice: 'pluck', arpRhythm: 'strict',
+  }
   private status: Status = 'idle'
   private settings: Settings = {
     seed: 124, tempo: 124, volume: -12, mode: 'recurring',
@@ -85,7 +88,8 @@ export class PlaybackController {
   setSeed(seed: number) {
     if (this.disposed || !['idle', 'error'].includes(this.status) || !this.settings.preset.initial) return
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return
-    this.settings = { ...this.settings, seed, preset: generatedPreset(seed, this.options) }
+    const preset = generatedPreset(seed, this.options)
+    this.settings = { ...this.settings, seed, preset, mix: reconcileMix(this.settings.mix, preset) }
     this.previous = undefined
     this.update()
   }
@@ -98,7 +102,7 @@ export class PlaybackController {
     this.setSeed(this.settings.seed)
   }
 
-  command(action: Action, part: Voice = 'Bass') {
+  command(action: Action, part: GeneratedPart = 'Bass') {
     if (!this.playing || !this.settings.preset.initial) return
     this.session?.command(action, part)
     this.update()
@@ -126,7 +130,7 @@ export class PlaybackController {
     this.apply({ ...mix, channels: { ...mix.channels, [id]: channel } })
   }
 
-  setEffect(effect: 'ducking' | 'echoes', enabled: boolean) {
+  setEffect(effect: 'ducking' | 'echoes' | 'arpeggioEchoes', enabled: boolean) {
     this.apply({ ...this.settings.mix, [effect]: enabled })
   }
 

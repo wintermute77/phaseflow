@@ -1,6 +1,6 @@
 import { BAR, checkPosition } from './musicalTime'
 
-export type Instrument = 'kick' | 'hat' | 'backbeat' | 'bass' | 'chords'
+export type Instrument = 'kick' | 'hat' | 'backbeat' | 'bass' | 'chords' | 'pluck'
 type Timing = { readonly tick: number; readonly velocity: number }
 export type Event = Timing & (
   | { readonly kind: 'hit' }
@@ -25,7 +25,7 @@ export type Occurrence = Event & { part: Part; index: number; revision?: number 
 function validate(part: Part) {
   const { length, events } = part.pattern
   if (!Number.isSafeInteger(length) || length <= 0) throw new RangeError('Invalid pattern length')
-  const pitched = part.instrument === 'bass' || part.instrument === 'chords'
+  const pitched = part.instrument === 'bass' || part.instrument === 'chords' || part.instrument === 'pluck'
   for (const event of events) {
     checkPosition(event.tick)
     if (event.tick >= length || !(event.velocity > 0 && event.velocity <= 1)) throw new RangeError('Invalid event')
