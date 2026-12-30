@@ -1,3 +1,4 @@
+import { instanceId, type ArrangementView } from '../engine/arrangement/study'
 import { BAR, STEP } from '../engine/core/musicalTime'
 import { occurrences, type Preset } from '../engine/core/pattern'
 import { generatedPart, type CompositionView } from '../engine/patterns/composition'
@@ -9,6 +10,7 @@ const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 export const pitch = (midi: number) => names[midi % 12] + String(Math.floor(midi / 12) - 1)
 
 type Props = {
+  arrangement?: ArrangementView
   hidden: boolean
   composition?: CompositionView
   seed: number
@@ -19,7 +21,7 @@ type Props = {
   player: () => PlaybackController | null
 }
 
-export function Rack({ hidden, preset, mix, bar, step, player, composition, seed }: Props) {
+export function Rack({ arrangement, hidden, preset, mix, bar, step, player, composition, seed }: Props) {
   const bars = preset.length / BAR
   const current = (bar - 1) % bars
   const first = current - current % 2
@@ -52,6 +54,7 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
         const { id } = part
         const channel = mix.channels[id]
         if (!channel) return null
+        const participation = arrangement?.parts.find(p => p.id === instanceId(id))
         const length = (part.sourceLength ?? part.pattern.length) / BAR
         const voice = generatedPart(id)
         const track = voice && composition?.tracks[voice]
@@ -61,9 +64,9 @@ export function Rack({ hidden, preset, mix, bar, step, player, composition, seed
         const next = composition?.upcoming.find(d => d.part === id)
         const age = bar - 1 - (track?.changed ?? 0) / BAR
         return (
-          <div key={id} className="track" data-audible={audible(mix, id)}>
+          <div key={id} className="track" data-audible={audible(mix, id) && (hidden || participation?.state !== 'absent')}>
             <div className="identity">
-              <strong>{id}</strong> <span>{part.role}</span>
+              <strong>{id}</strong>{!hidden && participation && <small>{participation.state === 'absent' ? 'Absent · Pattern only' : participation.state}</small>} <span>{part.role}</span>
               <small>{part.instrument === 'pluck' ? 'Warm pluck' : part.instrument} · {length} {length === 1 ? 'bar' : 'bars'}</small>
             </div>
             {!hidden && <div className="sequence">

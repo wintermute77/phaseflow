@@ -3,7 +3,7 @@ import { occurrences, type Occurrence, type Part } from '../core/pattern'
 
 export const TRIAL_START = 4 * BAR
 export const TRIAL_END = TRIAL_START + 64 * BAR
-const identity = (event: Occurrence) => [event.tick, event.part.id, event.revision ?? 0, event.index].join('/')
+const identity = (event: Occurrence) => [event.tick, event.instanceId ?? event.part.id, event.revision ?? 0, event.index].join('/')
 
 // Close bars against the immediate audio clock, never against the lookahead cursor.
 export class Diagnostics {

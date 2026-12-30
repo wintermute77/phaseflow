@@ -1,3 +1,5 @@
+import { Arrangement } from './Arrangement'
+import { arrangementView } from '../engine/arrangement/study'
 import { independentVersion, rhythmVersion } from '../engine/patterns/independentArpeggio'
 import { arpeggioVersion } from '../engine/patterns/arpeggio'
 import { useEffect, useRef, useState } from 'react'
@@ -50,6 +52,13 @@ export function Playground({ prepare }: { prepare: Prepare }) {
       player.setSeed(Number(seed))
       setDraft(String(Number(seed)))
     }
+    if (params.get('arrangement') === 'study') {
+      player.selectPreset('generated')
+      player.setStudy(true)
+    }
+    // The browser harness installs this observer before navigation. No hidden-tab UI polling.
+    const observe = Reflect.get(window, '__phaseflowObserve')
+    if (typeof observe === 'function') observe(() => structuredClone(player.snapshot().reading))
     const detachHotReload = import.meta.hot && stopOnHotReload(player)
     const sync = () => setState(player.snapshot())
     player.subscribe(sync)
@@ -59,6 +68,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
     }, 100)
     document.addEventListener('visibilitychange', sync)
     return () => {
+      if (typeof observe === 'function') observe(undefined)
       detachHotReload?.()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', sync)
@@ -77,6 +87,9 @@ export function Playground({ prepare }: { prepare: Prepare }) {
     if (/^\d+$/.test(text)) controller.current?.setSeed(Number(text))
   }
   const busy = status !== 'idle' && status !== 'error'
+  const study = state.arrangement
+  const view = study && (r?.arrangement ?? arrangementView(study, 0))
+  const locked = busy || !!study
   const playing = status === 'playing'
   const { bar, beat, step } = position(r?.tick ?? 0)
   const metrics = {
@@ -103,7 +116,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
         </div>
         <span role="status" className={'status ' + status}>{status}</span>
       </header>
-      <p className="milestone">M2c.2 / Melodic response</p>
+      <p className="milestone">M3a / Arrangement study</p>
       <h1>Developer playground</h1>
       <section aria-label="Transport">
         <div className="transport">
@@ -160,15 +173,22 @@ export function Playground({ prepare }: { prepare: Prepare }) {
           {invalid && <span role="alert">Enter a whole number from 0 to 4294967295.</span>}
         </div>}
         {generated && <div className="variants">
+          <label>Arrangement
+            <select disabled={busy} value={study ? 'study' : 'off'}
+              onChange={e => controller.current?.setStudy(e.target.value === 'study')}>
+              <option value="off">Off · M2</option>
+              <option value="study">Study · 64 bars</option>
+            </select>
+          </label>
           <label>Percussion
-            <select disabled={busy} value={state.options.drums} onChange={e => configure({ drums: drums(e.target.value) })}>
+            <select disabled={locked} value={state.options.drums} onChange={e => configure({ drums: drums(e.target.value) })}>
               <option value="fixed">Fixed · M2a</option>
               <option value="weighted">Weighted</option>
               <option value="euclidean">Euclidean</option>
             </select>
           </label>
           <label>Pattern lengths
-            <select disabled={busy || state.options.drums === 'fixed'} value={state.options.cycles}
+            <select disabled={locked || state.options.drums === 'fixed'} value={state.options.cycles}
               onChange={e => configure({ cycles: cycles(e.target.value) })}>
               <option value="matched">Matched · 2 bars</option>
               <option value="independent">Independent · 2 / 4 bars</option>
@@ -176,7 +196,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
             </select>
           </label>
           <label>Phrasing
-            <select disabled={busy || state.options.drums === 'fixed'} value={state.options.phrasing}
+            <select disabled={locked || state.options.drums === 'fixed'} value={state.options.phrasing}
               onChange={e => configure({ phrasing: phrasing(e.target.value), fills: 'independent' })}>
               <option value="subtle">Subtle · M2b</option>
               <option value="moderate">Moderate</option>
@@ -184,7 +204,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
             </select>
           </label>
           <label>Harmonic material
-            <select disabled={busy || state.options.drums === 'fixed'} value={state.options.harmony}
+            <select disabled={locked || state.options.drums === 'fixed'} value={state.options.harmony}
               onChange={e => configure({ harmony: material(e.target.value) })}>
               <option value="authored">Authored · M2b.1</option>
               <option value="chords">Generated chords</option>
@@ -192,7 +212,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
             </select>
           </label>
           <label>Chord voicing
-            <select disabled={busy || !state.preset.chords} value={state.options.voicing}
+            <select disabled={locked || !state.preset.chords} value={state.options.voicing}
               onChange={e => configure({ voicing: voicing(e.target.value) })}>
               <option value="triads">Triads</option>
               <option value="sevenths">Sevenths</option>
@@ -201,13 +221,13 @@ export function Playground({ prepare }: { prepare: Prepare }) {
           </label>
           {state.preset.arpeggio && <>
             <label>Arpeggio behaviour
-              <select disabled={busy} value={state.options.arp} onChange={e => configure({ arp: behaviour(e.target.value) })}>
+              <select disabled={locked} value={state.options.arp} onChange={e => configure({ arp: behaviour(e.target.value) })}>
                 <option value="response">Response</option>
                 <option value="independent">Independent</option>
               </select>
             </label>
             {state.options.arp === 'independent' && <label>Arpeggio rhythm
-              <select disabled={busy} value={state.options.arpRhythm}
+              <select disabled={locked} value={state.options.arpRhythm}
                 onChange={e => configure({ arpRhythm: arpRhythm(e.target.value) })}>
                 <option value="current">Current</option>
                 <option value="strict">Strict</option>
@@ -215,14 +235,14 @@ export function Playground({ prepare }: { prepare: Prepare }) {
               </select>
             </label>}
             <label>Arpeggio voice
-              <select disabled={busy} value={state.options.voice} onChange={e => configure({ voice: voice(e.target.value) })}>
+              <select disabled={locked} value={state.options.voice} onChange={e => configure({ voice: voice(e.target.value) })}>
                 <option value="chord">Chord</option>
                 <option value="pluck">Warm pluck</option>
               </select>
             </label>
           </>}
           <label>Fills
-            <select disabled={busy || state.options.drums === 'fixed' || state.options.phrasing !== 'subtle'} value={state.options.fills}
+            <select disabled={locked || state.options.drums === 'fixed' || state.options.phrasing !== 'subtle'} value={state.options.fills}
               onChange={e => configure({ fills: fills(e.target.value) })}>
               <option value="independent">Independent</option>
               <option value="isolated">Isolated</option>
@@ -231,6 +251,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
           </label>
         </div>}
       </section>
+      {view && !hidden && <Arrangement view={view} reading={playing ? r : undefined} />}
       <section aria-label="Instrument rack">
         <label className="hideCues"><input type="checkbox" checked={hidden}
           onChange={e => setHidden(e.target.checked)} />Hide musical cues</label>
@@ -244,7 +265,7 @@ export function Playground({ prepare }: { prepare: Prepare }) {
             Step {(s.tick - composition.start) / STEP + 1} · {shapes[s.shape]} · {s.notes.map(pitch).join(' ')}
           </span>)}
         </p>}
-        <Rack hidden={hidden} composition={composition} seed={state.seed} preset={state.preset} mix={state.mix} bar={bar} step={playing ? step : -1}
+        <Rack arrangement={view} hidden={hidden} composition={composition} seed={state.seed} preset={state.preset} mix={state.mix} bar={bar} step={playing ? step : -1}
           player={() => controller.current} />
         <div className="signal">
           Output <meter aria-label="Output level" value={r?.level ?? 0} max={1} /> {db(r?.level)}

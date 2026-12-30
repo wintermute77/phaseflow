@@ -61,7 +61,8 @@ export async function prepareTone(): Promise<Session> {
       report = fail
       if (settings.preset.initial) composition = new Composition(settings.preset, settings.preset.initial)
       scheduler = new Scheduler(clock, settings.preset, (event, time) => renderer?.play(event, time),
-        settings.preset.id === 'deep' ? 36 * BAR : undefined, composition)
+        settings.preset.id === 'deep' ? 36 * BAR : undefined, composition,
+        settings.arrangement && { plan: settings.arrangement, automate: (move, time) => renderer?.automate(move, time) })
       renderer = createRenderer(settings)
       transport.bpm.value = settings.tempo
       running = true
@@ -77,7 +78,7 @@ export async function prepareTone(): Promise<Session> {
       if (!scheduler) throw new Error('Session not initialised')
       const tick = position()
       return {
-        ...scheduler.snapshot(), composition: running ? composition?.snapshot(tick) : undefined, tick, context: context.state,
+        ...scheduler.snapshot(tick), composition: running ? composition?.snapshot(tick) : undefined, tick, context: context.state,
         sampleRate: context.sampleRate, lookAhead: context.lookAhead, level,
       }
     },

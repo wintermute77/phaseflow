@@ -1,3 +1,4 @@
+import { study, type ArrangementPlan } from '../arrangement/study'
 import type { Action } from '../patterns/bass'
 import type { CompositionView, GeneratedPart, GeneratedPreset } from '../patterns/composition'
 import { deepGroove, generatedPreset, presets } from '../../presets/deepGroove'
@@ -10,6 +11,7 @@ export type Settings = {
   tempo: number
   volume: number
   mode: Mode
+  arrangement?: ArrangementPlan
   preset: GeneratedPreset
   mix: Mix
   seed: number
@@ -28,11 +30,12 @@ export interface Session {
 }
 export type Prepare = () => Promise<Session>
 
+const accepted: GrooveOptions = {
+  ...defaults, harmony: 'full', arp: 'independent', voice: 'pluck', arpRhythm: 'strict',
+}
+
 export class PlaybackController {
-  // The menu starts with the listening choice. Seeded comparison links restore their own settings.
-  private options: GrooveOptions = {
-    ...defaults, harmony: 'full', arp: 'independent', voice: 'pluck', arpRhythm: 'strict',
-  }
+  private options = accepted
   private status: Status = 'idle'
   private settings: Settings = {
     seed: 124, tempo: 124, volume: -12, mode: 'recurring',
@@ -79,7 +82,7 @@ export class PlaybackController {
     if (id === this.settings.preset.id || this.disposed || !['idle', 'error'].includes(this.status)) return
     const preset = id === 'generated' ? generatedPreset(this.settings.seed, this.options) : presets.find(p => p.id === id)
     if (!preset) return
-    this.settings = { ...this.settings, preset, mix: defaultMix(preset),
+    this.settings = { ...this.settings, preset, arrangement: undefined, mix: defaultMix(preset),
       mode: id === 'generated' ? 'windows' : this.settings.mode }
     this.previous = undefined
     this.update('Selected ' + preset.name)
@@ -94,7 +97,15 @@ export class PlaybackController {
     this.update()
   }
 
+  setStudy(enabled: boolean) {
+    if (this.disposed || !['idle', 'error'].includes(this.status) || !this.settings.preset.initial) return
+    if (enabled) this.options = accepted
+    this.settings = { ...this.settings, arrangement: enabled ? study : undefined }
+    this.setSeed(this.settings.seed)
+  }
+
   configureGroove(options: GrooveOptions) {
+    if (this.settings.arrangement) return
     if (this.disposed || !['idle', 'error'].includes(this.status) || !this.settings.preset.initial) return
     this.options = options.drums === 'fixed'
       ? { ...defaults, drums: 'fixed', phrasing: 'subtle' }

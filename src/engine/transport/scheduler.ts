@@ -1,3 +1,4 @@
+import { arrange, arrangementView, type ArrangementPlan, type GainAutomation } from '../arrangement/study'
 import type { Composition } from '../patterns/composition'
 import { BAR, BEAT } from '../core/musicalTime'
 import { occurrences, type Occurrence, type Preset } from '../core/pattern'
@@ -27,6 +28,9 @@ export class Scheduler {
   private registered = 0
   private stats: Diagnostics
   private trial: Diagnostics
+  private automation = { registered: 0, delivered: 0, completed: 0, late: 0, missed: 0, committedThrough: 0 }
+  private delivered = new Set<GainAutomation>()
+  private position = 0
 
   constructor(
     private clock: Clock,
@@ -34,8 +38,10 @@ export class Scheduler {
     private play: (event: Occurrence, time: number) => void,
     trialEnd = TRIAL_END,
     private composition?: Composition,
+    private arrangement?: { plan: ArrangementPlan; automate: (move: GainAutomation, time: number) => void },
   ) {
-    const prepared = composition?.range.bind(composition)
+    if (arrangement && !composition) throw Error('Arrangement requires generated material')
+    const prepared = composition && this.range.bind(this)
     this.stats = new Diagnostics(preset.parts, 0, Infinity, prepared)
     this.trial = new Diagnostics(preset.parts, TRIAL_START, trialEnd, prepared)
   }
@@ -70,9 +76,36 @@ export class Scheduler {
     if (this.stats.record(event, lead) && lead > 0) this.play(event, time)
   }
 
+  private range(start: number, end: number) {
+    const source = this.composition?.range(start, end) ?? occurrences(this.preset.parts, start, end)
+    return this.arrangement ? arrange(this.arrangement.plan, source) : source
+  }
+
+  private scheduleGains(end: number) {
+    const arrangement = this.arrangement
+    if (!arrangement) return
+    for (const move of arrangement.plan.ramps) {
+      if (move.tick < this.cursor || move.tick >= end) continue
+      const id = this.clock.once(move.tick, time => {
+        if (this.disposed || !this.ids.delete(id)) return
+        if (time <= this.clock.now()) {
+          this.automation.late++
+          throw Error('Missed arrangement fade. Restart playback.')
+        }
+        arrangement.automate(move, time)
+        this.delivered.add(move)
+        this.automation.delivered++
+      })
+      this.track(id, move.tick)
+      this.automation.registered++
+      this.automation.committedThrough = Math.max(this.automation.committedThrough, move.tick + move.duration)
+    }
+  }
+
   private fill(end: number) {
     this.composition?.prepare(end)
-    const events = this.composition?.range(this.cursor, end) ?? occurrences(this.preset.parts, this.cursor, end)
+    this.scheduleGains(end)
+    const events = this.range(this.cursor, end)
     for (const event of events) {
       const id = this.clock.once(event.tick, time => {
         if (this.disposed || !this.ids.delete(id)) return
@@ -106,11 +139,25 @@ export class Scheduler {
   advance(tick: number, level: number, mix = 0) {
     this.stats.advance(tick, level, mix)
     this.trial.advance(tick, level, mix)
+    this.position = tick
+    if (this.arrangement) {
+      for (const move of this.arrangement.plan.ramps) {
+        if (move.tick >= tick) break
+        if (!this.delivered.has(move)) {
+          this.automation.missed++
+          throw Error('Missing arrangement fade. Restart playback.')
+        }
+      }
+      this.automation.completed = this.arrangement.plan.ramps.filter(move => move.tick + move.duration <= tick).length
+    }
     this.composition?.release(tick)
   }
 
-  snapshot() {
+  snapshot(tick = this.position) {
     return {
+      arrangement: this.arrangement && !this.disposed ? arrangementView(this.arrangement.plan, tick) : undefined,
+      committedThrough: this.cursor, preparedThrough: this.composition?.preparedThrough,
+      automation: this.arrangement && { ...this.automation },
       ...this.stats.snapshot(), registered: this.registered, active: this.ids.size,
       maximum: this.maximum, through: this.cursor, trial: this.trial.snapshot(),
     }
@@ -120,5 +167,6 @@ export class Scheduler {
     this.disposed = true
     for (const id of this.ids.keys()) this.clock.clear(id)
     this.ids.clear()
+    this.delivered.clear()
   }
 }

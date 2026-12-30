@@ -211,3 +211,28 @@ test('generated material reconciles channels without retaining an absent solo or
     } },
   })
 })
+
+test('Study takes the approved configuration and retains session controls across restarts', async () => {
+  const first = fake(), second = fake()
+  const player = new PlaybackController(vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second))
+  player.selectPreset('generated')
+  const original = player.snapshot().options
+  const experimental = { ...original, harmony: 'authored' as const, phrasing: 'subtle' as const }
+  player.configureGroove(experimental)
+  player.setSeed(77)
+  player.setChannel('Bass', { trim: -2 })
+  player.setStudy(true)
+  player.configureGroove(experimental)
+  expect(player.snapshot()).toMatchObject({ options: original, seed: 77, arrangement: { version: 'study-v1' } })
+  await player.start()
+  player.setStudy(false)
+  expect(player.snapshot().arrangement).toBeDefined()
+  await player.restart()
+  expect(second.start.mock.calls[0]![0]).toEqual(first.start.mock.calls[0]![0])
+  await player.stop()
+  player.setStudy(false)
+  expect(player.snapshot().arrangement).toBeUndefined()
+  expect(player.snapshot().mix.channels.Bass?.trim).toBe(-2)
+  player.configureGroove(experimental)
+  expect(player.snapshot().options).toEqual(experimental)
+})

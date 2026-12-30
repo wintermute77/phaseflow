@@ -166,6 +166,8 @@ For later milestones, separate planning from scheduling:
 
 In M3 the scheduler reports the commitment boundary and arrangement revises only eligible material. Distinguish an accepted plan, a committed instruction, a scheduled callback and sounding audio. Clearing a callback may leave already issued audio operations or sounding voices. The renderer handles physical cancellation, release and automation cleanup. Measure lookahead in M1a and defer precise commitment and revision policies to M3. Short lookahead risks missed deadlines, while long commitment slows responses.
 
+[M3a](decisions/0006-arrangement-study.md) projects the generated score through a fixed Section plan for scheduling and Event accounting. The scheduler exposes separate commitment and preparation boundaries. Gain instructions have their own callbacks and immutable endpoints. Part Instance gain precedes the trim and delay send. The test harness observes live bounded snapshots even when the hidden playground skips rendering.
+
 ### Audio graph
 
 Illustrative initial signal flow:

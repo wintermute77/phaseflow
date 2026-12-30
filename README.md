@@ -8,6 +8,8 @@ The music should develop enough to stay interesting over hours without constantl
 
 ## Project status
 
+**M3a complete — Arrangement study.** Select Generative Groove and choose **Arrangement → Study** while stopped, or open `?seed=696873512&arrangement=study`. The [listening guide](docs/experiments/m3a-arrangement-study.md) compares the same seed with and without a 64-bar arrangement. Study locks the approved M2 settings and leaves seed, tempo, mix and Pattern commands available. Off keeps the full groove playing.
+
 **M2 complete — Generative composition.** Ben [accepted the integrated groove](docs/experiments/m2c-harmonic-colour.md#m2c3-integrated-acceptance) on 30 December 2026. Generative Groove develops seeded bass, percussion, chords and arpeggio over a repeating progression. [M3](docs/roadmap.md#m3--autonomous-arrangement) will explore how Parts enter, evolve and leave over longer passages.
 
 M2a introduced [seeded bass generation](docs/experiments/m2a-generative-bass.md), accepted as the reference for [M2b percussion comparisons](docs/experiments/m2b-generative-percussion.md). Ben approved [Moderate phrasing](docs/experiments/m2b1-musical-phrasing.md#listening-sign-off) as the default for generated playback in M2b.1.
@@ -109,12 +111,13 @@ Vitest covers headless timing, scheduling, controller lifecycle and static UI re
 
 ```sh
 pnpm test:e2e
+pnpm test:study
 pnpm test:groove
 pnpm test:reliability
 pnpm test:soak
 ```
 
-Use installed Google Chrome. The short suite runs headless. The instrumented suites play audible music in temporary Chrome profiles. Allow about eight minutes for `test:groove` (M1b), 14 minutes for `test:reliability` (M1a) or 33 minutes for `test:soak` (M1c). Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:groove` or `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
+Use installed Google Chrome. The short suite runs headless. The M3a study runs three muted players concurrently for just over two minutes, including hidden playback. The M1 instrumented suites play audible music in temporary Chrome profiles. Allow about eight minutes for `test:groove` (M1b), 14 minutes for `test:reliability` (M1a) or 33 minutes for `test:soak` (M1c). Keep the computer awake and let the harness switch tabs. It runs repeated local builds in temporary copies during two trials. On macOS, use `caffeinate -i pnpm test:groove` or `caffeinate -i pnpm test:reliability` to inhibit idle sleep for the run. Background trials default to the standard macOS Chrome executable. Set `CHROME_PATH` for another installation path. The suite saves local JSON summaries under `test-results-history/`.
 
 For the [M1c desktop soak](docs/experiments/m1c-playback-reliability.md), run `caffeinate -i pnpm test:soak` on macOS with installed Chrome. The test plays the accepted groove at −12 dB. Leave the temporary test tabs alone and note the time of any audible problems. Use `SOAK_PREFLIGHT=1 pnpm test:soak` for a one-Phrase rehearsal per mode. To repeat just one session, run `pnpm build` then `caffeinate -i pnpm exec playwright test soak.spec --grep windows` or substitute `recurring`.
 

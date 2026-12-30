@@ -8,10 +8,11 @@ import { join } from 'node:path'
 // Playwright 1.66 unconditionally enables focus emulation, even in headed Chrome.
 // Send the opt-out on the same CDP session. A second client can't undo that override.
 // Use only a disposable profile and private pipes, never a user's running browser.
-export async function launchNativeChrome() {
+export async function launchNativeChrome(muted = false) {
   const profile = mkdtempSync(join(tmpdir(), 'phaseflow-chrome-'))
   const executable = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   const child = spawn(executable, [
+    ...(muted ? ['--mute-audio'] : []),
     '--user-data-dir=' + profile, '--remote-debugging-pipe', '--enable-automation',
     '--no-first-run', '--no-default-browser-check', '--use-mock-keychain', 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
